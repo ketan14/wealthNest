@@ -211,6 +211,75 @@ export function getRecommendedEmergencyRunwayMonths(
   }
 }
 
+/**
+ * Resolves a single concrete emergency-fund target month count for runway calculators.
+ * Defaults to 6 months when occupation is unset or salaried.
+ */
+export function getRecommendedEmergencyTargetMonths(
+  occupationType: OccupationType | undefined | null
+): number {
+  switch (occupationType) {
+    case 'business_owner':
+      return 12;
+    case 'freelancer_consultant':
+    case 'nri_overseas':
+      return 9;
+    case 'government_retired':
+    case 'student':
+      return 6;
+    case 'salaried':
+    case 'homemaker':
+    case 'other':
+    default:
+      return 6;
+  }
+}
+
+/**
+ * Maps user onboarding RiskProfile to the portfolio analytics AllocationModelType.
+ */
+export function mapRiskProfileToAllocationModel(
+  riskProfile: RiskProfile | undefined | null
+): 'aggressive' | 'balanced' | 'conservative' {
+  switch (riskProfile) {
+    case 'aggressive':
+      return 'aggressive';
+    case 'conservative':
+      return 'conservative';
+    case 'moderate':
+    default:
+      return 'balanced';
+  }
+}
+
+/**
+ * Calculates a personalized retirement target date (YYYY-MM-DD) from dateOfBirth.
+ * Ensures at least a 5-year forward planning horizon if the user is already near/past retirementAge.
+ */
+export function calculateRetirementTargetDate(
+  dateOfBirth: string | undefined | null,
+  retirementAge = 60,
+  now = new Date()
+): string | null {
+  const trimmed = (dateOfBirth ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return null;
+  }
+  const parts = trimmed.split('-').map(Number);
+  const birthYear = parts[0];
+  const birthMonth = parts[1];
+  const birthDay = parts[2];
+  if (!birthYear || !birthMonth || !birthDay) {
+    return null;
+  }
+
+  const minTargetYear = now.getUTCFullYear() + 5;
+  const targetYear = Math.max(birthYear + retirementAge, minTargetYear);
+  const mm = String(birthMonth).padStart(2, '0');
+  const dd = String(Math.min(birthDay, 28)).padStart(2, '0');
+  return `${targetYear}-${mm}-${dd}`;
+}
+
 export interface OnboardingValidationErrors {
   readonly dateOfBirth?: string;
   readonly occupationType?: string;

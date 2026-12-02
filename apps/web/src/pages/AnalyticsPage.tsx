@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/supabase/auth-context';
@@ -20,6 +20,8 @@ import {
   Section112aHarvestingPlan,
   RawHarvestInputHolding,
   filterRecordsByPrivacy,
+  mapRiskProfileToAllocationModel,
+  RISK_PROFILE_OPTIONS,
 } from '@wealthnest/domain';
 import { AnalyticsKpiGrid } from '@/components/analytics/AnalyticsKpiGrid';
 import { CasReconciliationCard } from '@/components/analytics/CasReconciliationCard';
@@ -186,7 +188,7 @@ export function AnalyticsPage() {
     activeMember,
     privacyRules,
   } = useFamily();
-  const { currencySymbol, preferences, legalName } = usePreferences();
+  const { currencySymbol, preferences, legalName, financialProfile } = usePreferences();
   const { maskAmount } = usePrivacy();
   const locale = preferences.numberFormat || 'en-IN';
   const [isManageFamilyOpen, setIsManageFamilyOpen] = useState(false);
@@ -198,8 +200,16 @@ export function AnalyticsPage() {
   const hasLiveBackend = !isDemoMode && Boolean(activeHouseholdId || user?.id);
   const scopeId = activeHouseholdId || user?.id || '';
 
-  // Allocation strategy model state
-  const [modelType, setModelType] = useState<AllocationModelType>('balanced');
+  // Allocation strategy model state (calibrated automatically from onboarding riskProfile)
+  const [modelType, setModelType] = useState<AllocationModelType>(() =>
+    mapRiskProfileToAllocationModel(financialProfile?.riskProfile)
+  );
+
+  useEffect(() => {
+    if (financialProfile?.riskProfile) {
+      setModelType(mapRiskProfileToAllocationModel(financialProfile.riskProfile));
+    }
+  }, [financialProfile?.riskProfile]);
 
   // 1. Query holdings (Household backend or demo fallback on web only)
   const { data: rawHoldings = [] } = useQuery<HoldingDetailDto[]>({
@@ -752,6 +762,26 @@ export function AnalyticsPage() {
       </div>
 
       {/* Grid: Benchmark Comparison & Asset Rebalancing Radar */}
+      {financialProfile?.riskProfile && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="truncate">
+              Rebalance radar calibrated to your{' '}
+              <strong className="text-white">
+                {RISK_PROFILE_OPTIONS.find((r) => r.value === financialProfile.riskProfile)?.label}
+              </strong>{' '}
+              planning baseline ({preferences.taxRegime === 'old' ? 'Old Tax Regime' : 'New Tax Regime'})
+            </span>
+          </div>
+          <Link
+            to="/settings?tab=profile"
+            className="text-[11px] font-medium text-emerald-300 hover:underline shrink-0"
+          >
+            Adjust →
+          </Link>
+        </div>
+      )}
       <BenchmarkAndRebalanceSection
         analytics={analytics}
         xirrDisplay={xirrDisplay}

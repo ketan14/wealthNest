@@ -19,12 +19,14 @@ import {
   evaluateAutomatedHouseholdAlerts,
   summarizeDocumentVault,
   filterRecordsByPrivacy,
+  getRecommendedEmergencyTargetMonths,
 } from '@wealthnest/domain';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useRepositories } from '@/lib/persistence/repository-context';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { useFamily } from '@/lib/family/family-context';
+import { usePreferences } from '@/lib/preferences/preferences-context';
 import { usePrivacy } from '@/lib/preferences/privacy-context';
 import { useHousehold } from '@/lib/supabase/household-context';
 import { CurrencyDisplay } from '@/components/ui/CurrencyDisplay';
@@ -63,6 +65,7 @@ export function HomePage() {
     mode,
   } = useRepositories();
   const { members, selectedMemberId, setSelectedMemberId, privacyRules } = useFamily();
+  const { financialProfile } = usePreferences();
   const { hideBalances, toggleHideBalances } = usePrivacy();
 
   const [categoryFilter, setCategoryFilter] = useState<AssetCategoryFilter>('all');
@@ -297,7 +300,10 @@ export function HomePage() {
     };
   }, [categoryFilter, netWorth, totalAssets, totalLiabilities, holdings]);
 
-  // Automated Household Alerts for Actionable Radar
+  // Automated Household Alerts for Actionable Radar (calibrated from onboarding occupation)
+  const recommendedTargetMonths = getRecommendedEmergencyTargetMonths(
+    financialProfile?.occupationType
+  );
   const householdAlerts = evaluateAutomatedHouseholdAlerts({
     emergencyRunway: evaluateEmergencyRunway({
       liquidCorpus: Money.fromCents(BigInt(Math.round(liquidAssets * 100)), 'INR'),
@@ -305,7 +311,8 @@ export function HomePage() {
         BigInt(Math.round((monthlyOutflow || totalMonthlyEmi || 50000) * 100)),
         'INR'
       ),
-      targetMonths: 6,
+      targetMonths: recommendedTargetMonths,
+      warningThresholdMonths: recommendedTargetMonths,
     }),
     totalMonthlyEmi: netWorthSummary?.totalMonthlyEmi ?? Money.zero('INR'),
     holdings: holdings.map((h) => ({

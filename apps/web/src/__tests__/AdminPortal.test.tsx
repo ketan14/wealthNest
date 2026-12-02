@@ -555,5 +555,38 @@ describe('Phase 7: Complete Admin Portal, User Management & Security Verificatio
         ).toBeInTheDocument();
       });
     });
+
+    it('surfaces onboarding status badges and supports 1-step Initial Plan Tier provisioning in AdminUserProvisionModal', async () => {
+      renderWithProviders(<AdminUsersPage />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Onboarded v1').length).toBeGreaterThan(0);
+        expect(screen.getByText('Grandfathered')).toBeInTheDocument();
+        expect(screen.getByText('Setup In Progress')).toBeInTheDocument();
+        expect(screen.getByText('Setup Pending')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
+      const dialog = await screen.findByRole('dialog');
+
+      fireEvent.change(
+        within(dialog).getByPlaceholderText('e.g. krisha.vaghela@wealthnest.local'),
+        { target: { value: 'pro.founder@wealthnest.test' } }
+      );
+      fireEvent.change(within(dialog).getByPlaceholderText('e.g. Krisha Vaghela'), {
+        target: { value: 'Pro Founder' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: /Generate Password/i }));
+
+      const planSelect = within(dialog).getByLabelText(/Initial Household Plan Tier/i);
+      fireEvent.change(planSelect, { target: { value: 'pro' } });
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /Create Account/i }));
+
+      await waitFor(() => {
+        expect(within(dialog).getByText(/Account Provisioned Successfully!/i)).toBeInTheDocument();
+        expect(within(dialog).getByText('Pro Investor')).toBeInTheDocument();
+      });
+    });
   });
 });

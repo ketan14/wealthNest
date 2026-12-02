@@ -10,8 +10,9 @@ import {
   Sparkles,
   Eye,
   EyeOff,
+  Crown,
 } from 'lucide-react';
-import { PlatformRole } from '@wealthnest/domain';
+import { PLAN_ENTITLEMENTS, PlanTier, PlatformRole } from '@wealthnest/domain';
 import { resolveAppRedirectUrl } from '../../lib/config/app-redirect-url';
 import { adminAdapter } from '../../lib/supabase/admin.adapter';
 import {
@@ -44,11 +45,13 @@ export function AdminUserProvisionModal({
   const [userPassword, setUserPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [inviteRole, setInviteRole] = useState<PlatformRole | ''>('');
+  const [initialPlanTier, setInitialPlanTier] = useState<PlanTier>('free');
   const [createdCredentials, setCreatedCredentials] = useState<{
     email: string;
     password: string;
     displayName: string;
     role?: string;
+    planTier: PlanTier;
   } | null>(null);
   const [copied, setCopied] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export function AdminUserProvisionModal({
     setCreatedCredentials(null);
     setUserPassword('');
     setShowPassword(false);
+    setInitialPlanTier('free');
     setCopied(false);
   }, [isOpen, initialMode]);
 
@@ -77,6 +81,7 @@ export function AdminUserProvisionModal({
       `Login URL: ${resolveAppRedirectUrl('/login')}`,
       `Email: ${createdCredentials.email}`,
       `Password: ${createdCredentials.password}`,
+      `Plan: ${PLAN_ENTITLEMENTS[createdCredentials.planTier].name}`,
       createdCredentials.role ? `Role: ${createdCredentials.role}` : null,
     ]
       .filter(Boolean)
@@ -95,7 +100,12 @@ export function AdminUserProvisionModal({
     setModalError(null);
     try {
       const displayName = inviteName.trim() || inviteEmail.split('@')[0] || 'Investor';
-      await adminAdapter.inviteUser(inviteEmail.trim(), displayName, inviteRole || undefined);
+      await adminAdapter.inviteUser(
+        inviteEmail.trim(),
+        displayName,
+        inviteRole || undefined,
+        initialPlanTier
+      );
 
       await adminAdapter.recordLog({
         actorUserId: adminActor.userId,
@@ -104,13 +114,14 @@ export function AdminUserProvisionModal({
         action: 'USER_INVITED',
         outcome: 'success',
         reasonCode: 'ONBOARDING_INVITATION',
-        safeMetadata: { email: inviteEmail, role: inviteRole },
+        safeMetadata: { email: inviteEmail, role: inviteRole, plan_tier: initialPlanTier },
       });
 
       const sentEmail = inviteEmail;
       setInviteEmail('');
       setInviteName('');
       setInviteRole('');
+      setInitialPlanTier('free');
       onSuccess(`Invitation sent to ${sentEmail}`);
       onClose();
     } catch (err: any) {
@@ -133,11 +144,12 @@ export function AdminUserProvisionModal({
     setModalError(null);
     try {
       const displayName = inviteName.trim() || inviteEmail.split('@')[0] || 'Investor';
-      await adminAdapter.createUserDirectly(
+      const created = await adminAdapter.createUserDirectly(
         inviteEmail.trim(),
         userPassword,
         displayName,
-        inviteRole || undefined
+        inviteRole || undefined,
+        initialPlanTier
       );
 
       await adminAdapter.recordLog({
@@ -147,7 +159,11 @@ export function AdminUserProvisionModal({
         action: 'USER_CREATED',
         outcome: 'success',
         reasonCode: 'DIRECT_ADMIN_PROVISIONING',
-        safeMetadata: { email: inviteEmail.trim(), role: inviteRole },
+        safeMetadata: {
+          email: inviteEmail.trim(),
+          role: inviteRole,
+          plan_tier: created.planTier,
+        },
       });
 
       setCreatedCredentials({
@@ -155,6 +171,7 @@ export function AdminUserProvisionModal({
         password: userPassword,
         displayName,
         role: inviteRole || 'Standard Investor',
+        planTier: created.planTier,
       });
       onSuccess(`Account created for ${inviteEmail.trim()}`);
     } catch (err: any) {
@@ -294,6 +311,12 @@ export function AdminUserProvisionModal({
                   <span className="text-cyan-400">{createdCredentials.role}</span>
                 </div>
               )}
+              <div>
+                <span className="text-slate-500">Initial Plan:</span>{' '}
+                <span className="text-indigo-300 font-semibold">
+                  {PLAN_ENTITLEMENTS[createdCredentials.planTier].name}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -407,6 +430,27 @@ export function AdminUserProvisionModal({
                   </div>
                 </div>
               )}
+
+              <div>
+                <label
+                  htmlFor="admin-provision-plan"
+                  className="block text-xs font-medium text-slate-400 mb-1 flex items-center gap-1.5"
+                >
+                  <Crown className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Initial Household Plan Tier</span>
+                </label>
+                <select
+                  id="admin-provision-plan"
+                  aria-label="Initial Household Plan Tier"
+                  value={initialPlanTier}
+                  onChange={(e) => setInitialPlanTier(e.target.value as PlanTier)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                >
+                  <option value="free">Free Starter (Default — 5 holdings, 1 member)</option>
+                  <option value="pro">Pro Investor (Unlimited holdings &amp; goals, 2 members)</option>
+                  <option value="family">Family Office (Unlimited multi-PAN &amp; HUF entities)</option>
+                </select>
+              </div>
 
               {isSuperAdmin && (
                 <div>

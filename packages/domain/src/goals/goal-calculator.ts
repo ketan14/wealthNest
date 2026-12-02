@@ -238,7 +238,8 @@ export function calculateGoalsSummary(
   goals: readonly GoalDefinition[],
   liquidCashCorpus: Money,
   monthlyExpenses: Money,
-  currency: CurrencyCode = 'INR'
+  currency: CurrencyCode = 'INR',
+  targetRunwayMonths = 6
 ): GoalsSummary {
   let totalTarget = Money.zero(currency);
   let totalCurrent = Money.zero(currency);
@@ -271,8 +272,10 @@ export function calculateGoalsSummary(
     overallPercentage = Number((totalCurrent.cents * 10000n) / totalTarget.cents) / 100;
   }
 
-  // Emergency Fund Runway (6 months recommended in India)
-  const recommendedCents = monthlyExpenses.cents * 6n;
+  // Emergency Fund Runway (personalized target months, default 6 months in India)
+  const effectiveTargetMonths = targetRunwayMonths > 0 ? Math.round(targetRunwayMonths) : 6;
+  const criticalMonths = Math.max(3, Math.floor(effectiveTargetMonths / 2));
+  const recommendedCents = monthlyExpenses.cents * BigInt(effectiveTargetMonths);
   const recommendedTarget = Money.fromCents(recommendedCents, currency);
 
   let monthsRunway = 0;
@@ -281,9 +284,9 @@ export function calculateGoalsSummary(
   }
 
   let efStatus: 'adequate' | 'warning' | 'critical' = 'adequate';
-  if (monthsRunway < 3) {
+  if (monthsRunway < criticalMonths) {
     efStatus = 'critical';
-  } else if (monthsRunway < 6) {
+  } else if (monthsRunway < effectiveTargetMonths) {
     efStatus = 'warning';
   }
 

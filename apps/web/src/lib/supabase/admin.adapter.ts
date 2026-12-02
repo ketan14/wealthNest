@@ -57,6 +57,8 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         platformRole: u.platform_role,
         planTier: normalizePlanTier(u.plan_tier),
         planExpiresAt: u.plan_expires_at ? String(u.plan_expires_at) : null,
+        onboardingStatus: u.onboarding_status || 'completed',
+        onboardingVersion: typeof u.onboarding_version === 'number' ? u.onboarding_version : 0,
         createdAt: u.created_at,
         lastSignInAt: u.last_sign_in_at,
         householdCount: Number(u.household_count || 0),
@@ -126,6 +128,8 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         platformRole: u.platform_role,
         planTier: normalizePlanTier(u.plan_tier),
         planExpiresAt: u.plan_expires_at ? String(u.plan_expires_at) : null,
+        onboardingStatus: u.onboarding_status || 'completed',
+        onboardingVersion: typeof u.onboarding_version === 'number' ? u.onboarding_version : 0,
         roleGrantedAt: u.role_granted_at,
         createdAt: u.created_at,
         lastSignInAt: u.last_sign_in_at,
@@ -456,8 +460,10 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
   async inviteUser(
     email: string,
     displayName: string,
-    initialRole?: PlatformRole
+    initialRole?: PlatformRole,
+    initialPlanTier?: PlanTier
   ): Promise<{ userId: string; invitationToken?: string }> {
+    const resolvedPlan = normalizePlanTier(initialPlanTier);
     const newId = `usr-${Date.now()}`;
     const newUser: AdminUserSummary = {
       id: newId,
@@ -465,6 +471,9 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
       displayName,
       status: 'invited',
       platformRole: initialRole,
+      planTier: resolvedPlan,
+      onboardingStatus: 'not_started',
+      onboardingVersion: 0,
       createdAt: new Date().toISOString(),
       householdCount: 0,
     };
@@ -476,10 +485,12 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
     email: string,
     password: string,
     displayName: string,
-    initialRole?: PlatformRole
-  ): Promise<{ userId: string; email: string }> {
+    initialRole?: PlatformRole,
+    initialPlanTier?: PlanTier
+  ): Promise<{ userId: string; email: string; planTier: PlanTier }> {
     const trimmedEmail = email.trim();
     const trimmedName = displayName.trim() || trimmedEmail.split('@')[0] || 'Investor';
+    const resolvedPlan = normalizePlanTier(initialPlanTier);
 
     try {
       const { data, error } = await supabase.functions.invoke('admin-create-user', {
@@ -488,6 +499,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
           password,
           displayName: trimmedName,
           initialRole,
+          initialPlanTier: resolvedPlan,
         },
       });
 
@@ -506,6 +518,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
 
       const userId = data?.userId || `usr-${Date.now()}`;
       const createdEmail = data?.email || trimmedEmail;
+      const appliedPlan = normalizePlanTier(data?.planTier || resolvedPlan);
 
       // Prepend to local memory cache for immediate UI feedback
       const newUser: AdminUserSummary = {
@@ -514,12 +527,15 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         displayName: trimmedName,
         status: 'active',
         platformRole: initialRole,
+        planTier: appliedPlan,
+        onboardingStatus: 'not_started',
+        onboardingVersion: 0,
         createdAt: new Date().toISOString(),
-        householdCount: 0,
+        householdCount: 1,
       };
       DEMO_ADMIN_USERS.unshift(newUser);
 
-      return { userId, email: createdEmail };
+      return { userId, email: createdEmail, planTier: appliedPlan };
     } catch (err: any) {
       const isTestFallback = import.meta.env?.MODE === 'test';
       const isNetworkError =
@@ -535,11 +551,14 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
           displayName: trimmedName,
           status: 'active',
           platformRole: initialRole,
+          planTier: resolvedPlan,
+          onboardingStatus: 'not_started',
+          onboardingVersion: 0,
           createdAt: new Date().toISOString(),
-          householdCount: 0,
+          householdCount: 1,
         };
         DEMO_ADMIN_USERS.unshift(newUser);
-        return { userId: fallbackId, email: trimmedEmail };
+        return { userId: fallbackId, email: trimmedEmail, planTier: resolvedPlan };
       }
 
       throw err;

@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '../App';
 import { OnboardingPage } from '../pages/OnboardingPage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { GoalsPage } from '../pages/GoalsPage';
+import { SupportSessionProvider } from '../lib/admin/support-session-context';
 import { AuthProvider } from '../lib/supabase/auth-context';
 import { RepositoryProvider } from '../lib/persistence/repository-context';
 import { HouseholdProvider } from '../lib/supabase/household-context';
@@ -343,5 +345,73 @@ describe('Phase 19: Progressive Onboarding Wizard, Route Gating & Settings Profi
     });
 
     expect(screen.getByText(/Growth \/ Aggressive/i)).toBeInTheDocument();
+  });
+
+  it('calibrates Emergency Runway to 12 months for business_owner and auto-sets age-60 Retirement target date in GoalsPage', async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({
+      data: {
+        session: {
+          user: {
+            id: TEST_USER_UUID,
+            email: 'new.investor@wealthnest.in',
+            user_metadata: { full_name: 'Aarav Mehta' },
+          },
+        },
+      },
+      error: null,
+    } as any);
+
+    setupSupabaseTableMocks({
+      onboardingStatus: 'completed',
+      finProfile: {
+        user_id: TEST_USER_UUID,
+        date_of_birth: '1991-03-20',
+        occupation_type: 'business_owner',
+        residency_status: 'resident_indian',
+        annual_income_band: '30l_50l',
+        risk_profile: 'aggressive',
+      },
+    });
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RepositoryProvider>
+            <HouseholdProvider>
+              <SupportSessionProvider>
+                <PreferencesProvider>
+                  <PrivacyProvider>
+                    <FamilyProvider>
+                      <ToastProvider>
+                        <MemoryRouter>
+                          <GoalsPage />
+                        </MemoryRouter>
+                      </ToastProvider>
+                    </FamilyProvider>
+                  </PrivacyProvider>
+                </PreferencesProvider>
+              </SupportSessionProvider>
+            </HouseholdProvider>
+          </RepositoryProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+
+    // 12-month personalized emergency target for Business Owner
+    expect(await screen.findByText(/12-Mo Target:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Calibrated: Business Owner \/ Entrepreneur \(12m\)/i)).toBeInTheDocument();
+
+    // Open Create Goal modal and select Retirement / FIRE
+    fireEvent.click(screen.getByRole('button', { name: /Create Goal/i }));
+    fireEvent.click(await screen.findByText(/Retirement \/ FIRE/i));
+
+    const dateInput = screen.getByLabelText(/Target Maturity Date/i) as HTMLInputElement;
+    expect(dateInput.value).toBe('2051-03-20');
+    expect(
+      screen.getByText(/Auto-calibrated to age 60 from your planning profile DOB/i)
+    ).toBeInTheDocument();
   });
 });

@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { Money } from '../money/money.js';
+import { calculateGoalsSummary } from '../goals/goal-calculator.js';
 import {
+  calculateRetirementTargetDate,
   getRecommendedEmergencyRunwayMonths,
+  getRecommendedEmergencyTargetMonths,
   isOnboardingRequired,
+  mapRiskProfileToAllocationModel,
   validateCompleteOnboardingInput,
   validateDateOfBirth,
   validateOnboardingStep1,
@@ -82,5 +87,31 @@ describe('Phase 19: Progressive Onboarding & Financial Profile Domain Rules', ()
       minMonths: 3,
       maxMonths: 6,
     });
+  });
+
+  it('calibrates concrete emergency target months, allocation models, and retirement dates from financial profile', () => {
+    expect(getRecommendedEmergencyTargetMonths('business_owner')).toBe(12);
+    expect(getRecommendedEmergencyTargetMonths('freelancer_consultant')).toBe(9);
+    expect(getRecommendedEmergencyTargetMonths('salaried')).toBe(6);
+    expect(getRecommendedEmergencyTargetMonths(undefined)).toBe(6);
+
+    expect(mapRiskProfileToAllocationModel('aggressive')).toBe('aggressive');
+    expect(mapRiskProfileToAllocationModel('moderate')).toBe('balanced');
+    expect(mapRiskProfileToAllocationModel('conservative')).toBe('conservative');
+
+    const refNow = new Date('2026-12-02T00:00:00Z');
+    expect(calculateRetirementTargetDate('1991-03-20', 60, refNow)).toBe('2051-03-20');
+    expect(calculateRetirementTargetDate('1964-05-10', 60, refNow)).toBe('2031-05-10');
+
+    const summary = calculateGoalsSummary(
+      [],
+      Money.fromDecimal(400000, 'INR'),
+      Money.fromDecimal(50000, 'INR'),
+      'INR',
+      12
+    );
+    expect(summary.emergencyFund.monthsRunway).toBe(8);
+    expect(summary.emergencyFund.status).toBe('warning');
+    expect(summary.emergencyFund.recommendedTargetCorpus.toDecimal()).toBe(600000);
   });
 });

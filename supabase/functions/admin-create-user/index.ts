@@ -8,12 +8,15 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 
 type PlatformRole = 'super_admin' | 'support_admin' | 'auditor';
+type PlanTier = 'free' | 'pro' | 'family';
 
 const ALLOWED_ROLES: ReadonlySet<PlatformRole> = new Set([
   'super_admin',
   'support_admin',
   'auditor',
 ]);
+
+const ALLOWED_PLANS: ReadonlySet<PlanTier> = new Set(['free', 'pro', 'family']);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEFAULT_MAX_CREATES_PER_MIN = 10;
@@ -244,6 +247,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     typeof payload.initialRole === 'string' && payload.initialRole.trim() !== ''
       ? payload.initialRole.trim()
       : undefined;
+  const rawInitialPlan =
+    typeof payload.initialPlanTier === 'string' && payload.initialPlanTier.trim() !== ''
+      ? payload.initialPlanTier.trim()
+      : 'free';
+
+  if (!ALLOWED_PLANS.has(rawInitialPlan as PlanTier)) {
+    return jsonResponse({ error: 'Invalid initial plan tier requested' }, 400, corsHeaders);
+  }
 
   if (!rawEmail || rawEmail.length > 254 || !EMAIL_PATTERN.test(rawEmail)) {
     return jsonResponse({ error: 'A valid email address is required' }, 400, corsHeaders);
@@ -335,6 +346,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
+  // 6b. Apply initial plan tier across profile and auto-created household if non-default
+  if (rawInitialPlan !== 'free') {
+    const nowIso = new Date().toISOString();
+    await supabaseAdmin
+      .from('profiles')
+      .update({ plan_tier: rawInitialPlan, updated_at: nowIso })
+      .eq('id', createdUser.id);
+
+    await supabaseAdmin
+      .from('households')
+      .update({ plan_tier: rawInitialPlan, updated_at: nowIso })
+      .eq('created_by', createdUser.id);
+  }
+
   // 7. Record immutable audit log entry
   await supabaseAdmin.from('admin_audit_logs').insert({
     actor_user_id: caller.id,
@@ -344,6 +369,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     safe_metadata: {
       target_email: rawEmail,
       assigned_role: rawInitialRole ?? null,
+      assigned_plan: rawInitialPlan,
     },
   });
 
@@ -351,6 +377,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     {
       userId: createdUser.id,
       email: createdUser.email ?? rawEmail,
+      planTier: rawInitialPlan,
     },
     201,
     corsHeaders

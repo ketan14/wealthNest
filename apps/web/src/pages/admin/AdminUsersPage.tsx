@@ -463,30 +463,54 @@ export function AdminUsersPage() {
                       </td>
 
                       <td className="py-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
-                            u.status === 'active'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : u.status === 'suspended'
-                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                                : u.status === 'invited'
-                                  ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                                  : 'bg-slate-800 text-slate-400 border border-slate-700'
-                          }`}
-                        >
+                        <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
                               u.status === 'active'
-                                ? 'bg-emerald-400'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                                 : u.status === 'suspended'
-                                  ? 'bg-rose-400'
+                                  ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                                   : u.status === 'invited'
-                                    ? 'bg-amber-400'
-                                    : 'bg-slate-500'
+                                    ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                    : 'bg-slate-800 text-slate-400 border border-slate-700'
                             }`}
-                          />
-                          {u.status}
-                        </span>
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                u.status === 'active'
+                                  ? 'bg-emerald-400'
+                                  : u.status === 'suspended'
+                                    ? 'bg-rose-400'
+                                    : u.status === 'invited'
+                                      ? 'bg-amber-400'
+                                      : 'bg-slate-500'
+                              }`}
+                            />
+                            {u.status}
+                          </span>
+
+                          {u.onboardingStatus && (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.2 rounded text-[9px] font-medium ${
+                                u.onboardingStatus === 'completed'
+                                  ? 'bg-slate-800/80 text-slate-300 border border-slate-700/80'
+                                  : u.onboardingStatus === 'in_progress'
+                                    ? 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/25'
+                                    : 'bg-amber-500/10 text-amber-300 border border-amber-500/25'
+                              }`}
+                            >
+                              {u.onboardingStatus === 'completed'
+                                ? (u.onboardingVersion ?? 0) > 0
+                                  ? 'Onboarded v1'
+                                  : 'Grandfathered'
+                                : u.onboardingStatus === 'in_progress'
+                                  ? 'Setup In Progress'
+                                  : u.onboardingStatus === 'action_required'
+                                    ? 'Profile Update Needed'
+                                    : 'Setup Pending'}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3.5">

@@ -1,4 +1,5 @@
 import type { CustomPlanLimits, PlanTier } from '../plans/plan-entitlements.js';
+import type { OnboardingStatus } from '../onboarding/onboarding-profile.js';
 
 export type PlatformRole = 'super_admin' | 'support_admin' | 'auditor';
 
@@ -30,6 +31,8 @@ export interface AdminUserSummary {
   platformRole?: PlatformRole;
   planTier?: PlanTier;
   planExpiresAt?: string | null;
+  onboardingStatus?: OnboardingStatus;
+  onboardingVersion?: number;
   createdAt: string;
   lastSignInAt?: string;
   householdCount: number;

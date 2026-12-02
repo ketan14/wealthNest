@@ -179,7 +179,7 @@ export function AdminUserDetailPage() {
                 {userDetail.displayName.charAt(0).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <h3 className="text-xl font-bold text-white tracking-tight">
                     {userDetail.displayName}
                   </h3>
@@ -222,6 +222,17 @@ export function AdminUserDetailPage() {
                     <Crown className="w-3 h-3" />
                     {PLAN_ENTITLEMENTS[normalizePlanTier(userDetail.planTier)].name}
                   </span>
+                  {userDetail.onboardingStatus && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                      {userDetail.onboardingStatus === 'completed'
+                        ? (userDetail.onboardingVersion ?? 0) > 0
+                          ? 'Onboarded v1'
+                          : 'Grandfathered'
+                        : userDetail.onboardingStatus === 'in_progress'
+                          ? 'Setup In Progress'
+                          : 'Setup Pending'}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-400 font-mono mt-1">{userDetail.email}</div>
                 {userDetail.reasonCode && (

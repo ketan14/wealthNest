@@ -21,6 +21,7 @@ import {
   GoalsSummary,
   calculateGoalsSummary,
   evaluatePlanQuota,
+  getRecommendedEmergencyTargetMonths,
 } from '@wealthnest/domain';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -38,6 +39,7 @@ import { DEMO_GOALS } from '@/components/goals/goals-demo-data';
 import { shouldAllowDemoData } from '@/lib/config/mobile-runtime';
 import { ConfirmActionModal } from '@/components/ui/ConfirmActionModal';
 import { useFamily } from '@/lib/family/family-context';
+import { usePreferences } from '@/lib/preferences/preferences-context';
 import { useSupportSession } from '@/lib/admin/support-session-context';
 import { EntitySelectorChips } from '@/components/family/EntitySelectorChips';
 import { ManageFamilyModal } from '@/components/family/ManageFamilyModal';
@@ -53,7 +55,9 @@ export function GoalsPage() {
   const { activeHouseholdId, canEditFinancials, planTier, customLimits } = useHousehold();
   const queryClient = useQueryClient();
   const { members, selectedMemberId, setSelectedMemberId } = useFamily();
+  const { financialProfile } = usePreferences();
   const { isSupportModeActive } = useSupportSession();
+  const targetRunwayMonths = getRecommendedEmergencyTargetMonths(financialProfile?.occupationType);
   const { goalRepo, holdingRepo, mode } = useRepositories();
 
   const isDemoMode = mode === 'supabase' && (!user?.id || user.id.startsWith('demo-'));
@@ -205,8 +209,21 @@ export function GoalsPage() {
     const liquidMoney = Money.fromCents(liquidCashCents, 'INR');
     const expensesMoney = Money.fromDecimal(monthlyExpenseRupees, 'INR');
 
-    return calculateGoalsSummary(domainGoals, liquidMoney, expensesMoney, 'INR');
-  }, [filteredGoalsList, hasLiveBackend, dbHoldings, monthlyExpenseRupees, selectedMemberId]);
+    return calculateGoalsSummary(
+      domainGoals,
+      liquidMoney,
+      expensesMoney,
+      'INR',
+      targetRunwayMonths
+    );
+  }, [
+    filteredGoalsList,
+    hasLiveBackend,
+    dbHoldings,
+    monthlyExpenseRupees,
+    selectedMemberId,
+    targetRunwayMonths,
+  ]);
 
   // Create Goal Mutation
   const createMutation = useMutation({
@@ -430,6 +447,8 @@ export function GoalsPage() {
         summary={summary}
         monthlyExpenseRupees={monthlyExpenseRupees}
         onMonthlyExpenseChange={setMonthlyExpenseRupees}
+        targetRunwayMonths={targetRunwayMonths}
+        occupationType={financialProfile?.occupationType ?? null}
       />
 
       {/* Filter & Sort Controls */}

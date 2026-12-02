@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { GoalCategory, GoalPriority, RecordVisibility } from '@wealthnest/domain';
+import {
+  GoalCategory,
+  GoalPriority,
+  RecordVisibility,
+  calculateRetirementTargetDate,
+} from '@wealthnest/domain';
 import { CreateGoalParams, GoalDetailDto, UpdateGoalParams } from '@wealthnest/application';
 import { formatInr } from '@/utils/formatInr';
 import { useFamily } from '@/lib/family/family-context';
@@ -106,8 +111,9 @@ export function AddGoalModal({
 }: AddGoalModalProps) {
   const { members, selectedMemberId } = useFamily();
   const { canEditFinancials } = useHousehold();
-  const { currencySymbol, currencyCode } = usePreferences();
+  const { currencySymbol, currencyCode, financialProfile } = usePreferences();
   const isEditing = Boolean(initialGoal);
+  const [retirementDateAutoSet, setRetirementDateAutoSet] = useState(false);
   const [name, setName] = useState('');
   const [category, setCategory] = useState<GoalCategory>('wealth_creation');
   const [memberId, setMemberId] = useState<string>(
@@ -158,6 +164,7 @@ export function AddGoalModal({
     setMemberId(selectedMemberId && selectedMemberId !== 'all' ? selectedMemberId : 'mem-self');
     setTargetAmountRupees('');
     setTargetDate('2029-12-31');
+    setRetirementDateAutoSet(false);
     setInitialSavedRupees('');
     setMonthlyContributionRupees('');
     setExpectedReturnRate(12.0);
@@ -174,10 +181,24 @@ export function AddGoalModal({
     setCategory(catId);
     const preset = CATEGORY_OPTIONS.find((c) => c.id === catId);
     if (preset) {
-      setExpectedReturnRate(preset.defaultReturn);
+      let defaultRet = preset.defaultReturn;
+      if (catId === 'retirement' || catId === 'wealth_creation') {
+        if (financialProfile?.riskProfile === 'conservative') defaultRet = 9.0;
+        else if (financialProfile?.riskProfile === 'aggressive') defaultRet = 13.0;
+      }
+      setExpectedReturnRate(defaultRet);
       setInflationRate(preset.defaultInflation);
       if (!isEditing && (!name || CATEGORY_OPTIONS.some((c) => c.label === name))) {
         setName(preset.label);
+      }
+      if (!isEditing && catId === 'retirement' && financialProfile?.dateOfBirth) {
+        const autoRetDate = calculateRetirementTargetDate(financialProfile.dateOfBirth, 60);
+        if (autoRetDate) {
+          setTargetDate(autoRetDate);
+          setRetirementDateAutoSet(true);
+        }
+      } else {
+        setRetirementDateAutoSet(false);
       }
     }
   };
@@ -424,16 +445,28 @@ export function AddGoalModal({
 
             {/* Target Date */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">
+              <label
+                htmlFor="goal-target-date"
+                className="text-xs font-semibold text-muted-foreground"
+              >
                 Target Maturity Date
               </label>
               <input
+                id="goal-target-date"
                 type="date"
                 required
                 value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
+                onChange={(e) => {
+                  setTargetDate(e.target.value);
+                  setRetirementDateAutoSet(false);
+                }}
                 className="w-full px-3.5 py-2.5 bg-background border border-border/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
+              {retirementDateAutoSet && (
+                <p className="text-[11px] text-emerald-400">
+                  Auto-calibrated to age 60 from your planning profile DOB
+                </p>
+              )}
             </div>
           </div>
 

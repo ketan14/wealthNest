@@ -66,7 +66,8 @@ export interface AdminRepositoryPort {
   inviteUser(
     email: string,
     displayName: string,
-    initialRole?: PlatformRole
+    initialRole?: PlatformRole,
+    initialPlanTier?: PlanTier
   ): Promise<{ userId: string; invitationToken?: string }>;
   requestPasswordReset(
     targetUserId: string
