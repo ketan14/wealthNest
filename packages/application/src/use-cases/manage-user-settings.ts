@@ -1,6 +1,19 @@
 import { Result, ok, err, isOk } from '@wealthnest/shared';
-import { UserId, UserProfile, UserPreferences, DEFAULT_USER_PREFERENCES } from '@wealthnest/domain';
-import { UserRepositoryPort } from '../ports/user-repository.port.js';
+import {
+  CompleteOnboardingInput,
+  DEFAULT_USER_PREFERENCES,
+  OnboardingStatus,
+  SaveOnboardingDraftInput,
+  UserFinancialProfile,
+  UserId,
+  UserPreferences,
+  UserProfile,
+  validateCompleteOnboardingInput,
+} from '@wealthnest/domain';
+import {
+  CompleteOnboardingResult,
+  UserRepositoryPort,
+} from '../ports/user-repository.port.js';
 
 export class ManageUserSettingsUseCase {
   constructor(private readonly userRepo: UserRepositoryPort) {}
@@ -19,6 +32,8 @@ export class ManageUserSettingsUseCase {
         displayName: 'WealthNest User',
         defaultCurrency: 'INR',
         preferences: DEFAULT_USER_PREFERENCES,
+        onboardingStatus: 'completed',
+        onboardingVersion: 1,
         createdAt: new Date().toISOString(),
       };
       return ok(fallback);
@@ -78,5 +93,46 @@ export class ManageUserSettingsUseCase {
     } catch (e: any) {
       return err(new Error(e?.message || 'Failed to update preferences'));
     }
+  }
+
+  async saveOnboardingDraft(
+    userId: string,
+    draft: SaveOnboardingDraftInput
+  ): Promise<Result<OnboardingStatus>> {
+    if (!this.userRepo.saveOnboardingDraft) {
+      return ok('in_progress');
+    }
+    return this.userRepo.saveOnboardingDraft(userId as UserId, draft);
+  }
+
+  async completeOnboarding(
+    userId: string,
+    input: CompleteOnboardingInput
+  ): Promise<Result<CompleteOnboardingResult>> {
+    const validationErrors = validateCompleteOnboardingInput(input);
+    const firstError = Object.values(validationErrors).find(Boolean);
+    if (firstError) {
+      return err(new Error(firstError));
+    }
+
+    if (!this.userRepo.completeOnboarding) {
+      return ok({
+        onboardingStatus: 'completed',
+        onboardingVersion: 1,
+        onboardingCompletedAt: new Date().toISOString(),
+      });
+    }
+
+    return this.userRepo.completeOnboarding(userId as UserId, input);
+  }
+
+  async updateFinancialProfile(
+    userId: string,
+    profile: Partial<UserFinancialProfile>
+  ): Promise<Result<UserFinancialProfile>> {
+    if (!this.userRepo.updateFinancialProfile) {
+      return err(new Error('Financial profile persistence is not supported by active repository'));
+    }
+    return this.userRepo.updateFinancialProfile(userId as UserId, profile);
   }
 }

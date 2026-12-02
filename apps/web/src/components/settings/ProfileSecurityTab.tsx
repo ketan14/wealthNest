@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { connectionManager } from '@/lib/services/connection-manager';
 import { EditSettingModal } from '@/components/settings/EditSettingModal';
 import { ChangePasswordModal } from '@/components/settings/ChangePasswordModal';
+import { FinancialProfileCard } from '@/components/settings/FinancialProfileCard';
 import {
   CheckCircle2,
   Key,
@@ -195,6 +196,9 @@ export function ProfileSecurityTab({
             </div>
           </CardContent>
         </Card>
+
+        {/* Financial Planning Profile Card (Phase 19) */}
+        <FinancialProfileCard />
 
         {/* Security & Access Credentials Card */}
         <Card className="bg-slate-900 border-slate-800">

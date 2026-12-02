@@ -9,7 +9,35 @@ CREATE TABLE IF NOT EXISTS profiles (
   display_name TEXT NOT NULL,
   default_currency TEXT NOT NULL DEFAULT 'INR',
   preferences_json TEXT,
+  onboarding_status TEXT NOT NULL DEFAULT 'completed' CHECK (onboarding_status IN ('not_started', 'in_progress', 'completed', 'action_required')),
+  onboarding_version INTEGER NOT NULL DEFAULT 1,
+  onboarding_completed_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 1a-1. User Financial Profiles (Phase 19 Planning Inputs)
+CREATE TABLE IF NOT EXISTS user_financial_profiles (
+  user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  date_of_birth TEXT,
+  occupation_type TEXT,
+  residency_status TEXT,
+  annual_income_band TEXT,
+  risk_profile TEXT,
+  state TEXT,
+  city TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 1a-2. User Preferences (Phase 19 Structured Preferences)
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  number_format TEXT NOT NULL DEFAULT 'en-IN' CHECK (number_format IN ('en-IN', 'en-US')),
+  fiscal_year_start TEXT NOT NULL DEFAULT '04-01' CHECK (fiscal_year_start IN ('04-01', '01-01')),
+  tax_regime TEXT NOT NULL DEFAULT 'new' CHECK (tax_regime IN ('new', 'old')),
+  theme TEXT NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark', 'light', 'system')),
+  auto_refresh_market_data INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -408,6 +436,24 @@ export function initializeSqliteSchema(db: SqliteDatabase): void {
 
   try {
     db.exec(`ALTER TABLE households ADD COLUMN plan_tier TEXT NOT NULL DEFAULT 'family';`);
+  } catch {
+    // Column already exists on initialized databases
+  }
+
+  try {
+    db.exec(`ALTER TABLE profiles ADD COLUMN onboarding_status TEXT NOT NULL DEFAULT 'completed';`);
+  } catch {
+    // Column already exists on initialized databases
+  }
+
+  try {
+    db.exec(`ALTER TABLE profiles ADD COLUMN onboarding_version INTEGER NOT NULL DEFAULT 1;`);
+  } catch {
+    // Column already exists on initialized databases
+  }
+
+  try {
+    db.exec(`ALTER TABLE profiles ADD COLUMN onboarding_completed_at TEXT;`);
   } catch {
     // Column already exists on initialized databases
   }

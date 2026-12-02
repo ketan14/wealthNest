@@ -1,14 +1,19 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  UserPreferences,
+  CURRENCIES,
+  CompleteOnboardingInput,
+  CurrencyCode,
   DEFAULT_USER_PREFERENCES,
   Money,
+  OnboardingStatus,
+  SaveOnboardingDraftInput,
+  UserFinancialProfile,
   UserId,
-  CURRENCIES,
-  CurrencyCode,
+  UserPreferences,
 } from '@wealthnest/domain';
 import { useAuth } from '../supabase/auth-context';
 import { userAdapter } from '../supabase/user.adapter';
+import { toValidUuidOrNull } from '../supabase/uuid-utils';
 
 const LEGAL_NAME_STORAGE_PREFIX = 'wealthnest_legal_name_';
 
@@ -33,6 +38,12 @@ function writeStoredLegalName(userId: string, legalName: string): void {
   }
 }
 
+export interface CompleteOnboardingOutcome {
+  readonly success: boolean;
+  readonly householdId?: string;
+  readonly error?: string;
+}
+
 interface PreferencesContextType {
   preferences: UserPreferences;
   currencyCode: CurrencyCode;
@@ -40,10 +51,17 @@ interface PreferencesContextType {
   displayName: string;
   legalName: string;
   email: string;
+  onboardingStatus: OnboardingStatus;
+  onboardingVersion: number;
+  financialProfile: UserFinancialProfile | null;
   isLoading: boolean;
   updatePreferences: (partial: Partial<UserPreferences>) => Promise<void>;
   updateDisplayName: (name: string) => Promise<void>;
   updateLegalName: (name: string) => Promise<void>;
+  saveOnboardingDraft: (draft: SaveOnboardingDraftInput) => Promise<boolean>;
+  completeOnboarding: (input: CompleteOnboardingInput) => Promise<CompleteOnboardingOutcome>;
+  updateFinancialProfile: (partial: Partial<UserFinancialProfile>) => Promise<boolean>;
+  refreshProfile: () => Promise<void>;
   formatAmount: (cents: number | bigint, options?: { compact?: boolean }) => string;
   resetPreferences: () => Promise<void>;
 }
@@ -55,10 +73,17 @@ const PreferencesContext = createContext<PreferencesContextType>({
   displayName: 'WealthNest Investor',
   legalName: '',
   email: 'investor@wealthnest.in',
+  onboardingStatus: 'completed',
+  onboardingVersion: 1,
+  financialProfile: null,
   isLoading: false,
   updatePreferences: async () => {},
   updateDisplayName: async () => {},
   updateLegalName: async () => {},
+  saveOnboardingDraft: async () => true,
+  completeOnboarding: async () => ({ success: true }),
+  updateFinancialProfile: async () => true,
+  refreshProfile: async () => {},
   formatAmount: () => '',
   resetPreferences: async () => {},
 });
@@ -66,24 +91,30 @@ const PreferencesContext = createContext<PreferencesContextType>({
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = (user?.id || 'demo-user-001') as UserId;
+  const hasLiveUuidUser = Boolean(toValidUuidOrNull(user?.id));
 
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_USER_PREFERENCES);
   const [displayName, setDisplayName] = useState<string>('WealthNest Investor');
   const [legalName, setLegalName] = useState<string>(() => readStoredLegalName(userId));
   const [email, setEmail] = useState<string>(user?.email || 'investor@wealthnest.in');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatus>('completed');
+  const [onboardingVersion, setOnboardingVersion] = useState<number>(1);
+  const [financialProfile, setFinancialProfile] = useState<UserFinancialProfile | null>(null);
+  const [loadedForUserId, setLoadedForUserId] = useState<string | null>(() =>
+    hasLiveUuidUser ? null : userId
+  );
 
-  // Load preferences from adapter on mount or user change
-  useEffect(() => {
-    let mounted = true;
-    const storedLegal = readStoredLegalName(userId);
-    const fallbackLegal =
-      storedLegal ||
-      (typeof user?.user_metadata?.legal_name === 'string' ? user.user_metadata.legal_name : '');
-    setLegalName(fallbackLegal);
+  const loadUserProfile = useCallback(
+    async (isMountedCheck?: () => boolean) => {
+      const storedLegal = readStoredLegalName(userId);
+      const fallbackLegal =
+        storedLegal ||
+        (typeof user?.user_metadata?.legal_name === 'string' ? user.user_metadata.legal_name : '');
+      setLegalName(fallbackLegal);
 
-    userAdapter.getById(userId).then((res) => {
-      if (!mounted) return;
+      const res = await userAdapter.getById(userId);
+      if (isMountedCheck && !isMountedCheck()) return;
+
       if (res.success && res.value) {
         if (res.value.preferences) {
           setPreferences(res.value.preferences);
@@ -93,28 +124,45 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         } else if (user?.user_metadata?.full_name) {
           setDisplayName(user.user_metadata.full_name);
         }
-        // Unify email: prefer live Supabase Auth session email over fallback DB placeholder
         const profileEmail =
           res.value.email && res.value.email !== 'user@wealthnest.local' ? res.value.email : '';
         setEmail(user?.email || profileEmail || 'investor@wealthnest.in');
+        setOnboardingStatus(res.value.onboardingStatus ?? 'completed');
+        setOnboardingVersion(res.value.onboardingVersion ?? 0);
+        setFinancialProfile(res.value.financialProfile ?? null);
       } else if (user) {
         setEmail(user.email || 'investor@wealthnest.in');
-        setDisplayName(user.user_metadata?.full_name || 'WealthNest Investor');
+        setDisplayName(
+          user.user_metadata?.full_name ||
+            user.user_metadata?.display_name ||
+            'WealthNest Investor'
+        );
+        setOnboardingStatus('completed');
+        setOnboardingVersion(0);
+        setFinancialProfile(null);
+      } else {
+        setOnboardingStatus('completed');
+        setOnboardingVersion(1);
+        setFinancialProfile(null);
       }
-      setIsLoading(false);
-    });
+      setLoadedForUserId(userId);
+    },
+    [userId, user]
+  );
 
+  useEffect(() => {
+    let mounted = true;
+    loadUserProfile(() => mounted);
     return () => {
       mounted = false;
     };
-  }, [userId, user]);
+  }, [loadUserProfile]);
 
   const updatePreferencesHandler = async (partial: Partial<UserPreferences>) => {
     const previous = preferences;
     setPreferences({ ...preferences, ...partial });
     const res = await userAdapter.updatePreferences(userId, partial);
     if (!res.success) {
-      // Don't pretend a change was saved when it wasn't: roll back so a refresh matches the UI
       console.error('Failed to save preferences:', res.error.message);
       setPreferences(previous);
     }
@@ -129,6 +177,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       displayName: trimmed,
       defaultCurrency: preferences.defaultCurrency,
       preferences,
+      onboardingStatus,
+      onboardingVersion,
+      financialProfile,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
@@ -138,6 +189,73 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     const trimmed = name.trim();
     setLegalName(trimmed);
     writeStoredLegalName(userId, trimmed);
+  };
+
+  const saveOnboardingDraftHandler = async (draft: SaveOnboardingDraftInput): Promise<boolean> => {
+    const res = await userAdapter.saveOnboardingDraft(userId, draft);
+    if (!res.success) {
+      return false;
+    }
+    setOnboardingStatus(res.value);
+    setFinancialProfile((prev) => ({
+      dateOfBirth: draft.dateOfBirth ?? prev?.dateOfBirth ?? '',
+      occupationType: draft.occupationType ?? prev?.occupationType ?? 'salaried',
+      residencyStatus: draft.residencyStatus ?? prev?.residencyStatus ?? 'resident_indian',
+      annualIncomeBand:
+        draft.annualIncomeBand !== undefined
+          ? draft.annualIncomeBand
+          : (prev?.annualIncomeBand ?? null),
+      riskProfile: draft.riskProfile ?? prev?.riskProfile ?? 'moderate',
+      state: draft.state !== undefined ? draft.state : (prev?.state ?? null),
+      city: draft.city !== undefined ? draft.city : (prev?.city ?? null),
+    }));
+    return true;
+  };
+
+  const completeOnboardingHandler = async (
+    input: CompleteOnboardingInput
+  ): Promise<CompleteOnboardingOutcome> => {
+    const res = await userAdapter.completeOnboarding(userId, input);
+    if (!res.success) {
+      return { success: false, error: res.error.message };
+    }
+
+    setOnboardingStatus('completed');
+    setOnboardingVersion(res.value.onboardingVersion || 1);
+    setPreferences((prev) => ({
+      ...prev,
+      taxRegime: input.taxRegime,
+      numberFormat: input.numberFormat || prev.numberFormat,
+      defaultCurrency: (input.defaultCurrency as CurrencyCode) || prev.defaultCurrency,
+    }));
+    if (input.displayName?.trim()) {
+      setDisplayName(input.displayName.trim());
+    }
+    setFinancialProfile({
+      dateOfBirth: input.dateOfBirth,
+      occupationType: input.occupationType,
+      residencyStatus: input.residencyStatus,
+      annualIncomeBand: input.annualIncomeBand ?? null,
+      riskProfile: input.riskProfile,
+      state: input.state ?? null,
+      city: input.city ?? null,
+      updatedAt: new Date().toISOString(),
+    });
+    return {
+      success: true,
+      householdId: res.value.householdId,
+    };
+  };
+
+  const updateFinancialProfileHandler = async (
+    partial: Partial<UserFinancialProfile>
+  ): Promise<boolean> => {
+    const res = await userAdapter.updateFinancialProfile(userId, partial);
+    if (!res.success) {
+      return false;
+    }
+    setFinancialProfile(res.value);
+    return true;
   };
 
   const resetPreferencesHandler = async () => {
@@ -160,6 +278,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const currencyCode = preferences.defaultCurrency || 'INR';
   const currencySymbol = CURRENCIES[currencyCode]?.symbol || '₹';
+  const isLoading = hasLiveUuidUser && loadedForUserId !== userId;
 
   return (
     <PreferencesContext.Provider
@@ -170,10 +289,17 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         displayName,
         legalName,
         email,
+        onboardingStatus,
+        onboardingVersion,
+        financialProfile,
         isLoading,
         updatePreferences: updatePreferencesHandler,
         updateDisplayName: updateDisplayNameHandler,
         updateLegalName: updateLegalNameHandler,
+        saveOnboardingDraft: saveOnboardingDraftHandler,
+        completeOnboarding: completeOnboardingHandler,
+        updateFinancialProfile: updateFinancialProfileHandler,
+        refreshProfile: () => loadUserProfile(),
         formatAmount,
         resetPreferences: resetPreferencesHandler,
       }}

@@ -1,5 +1,6 @@
 import { Brand, ISODateString } from '@wealthnest/shared';
 import { CurrencyCode } from '../money/currency.js';
+import { OnboardingStatus, UserFinancialProfile } from '../onboarding/onboarding-profile.js';
 
 export type UserId = Brand<string, 'UserId'>;
 
@@ -27,6 +28,10 @@ export interface UserProfile {
   readonly displayName?: string;
   readonly defaultCurrency: string;
   readonly preferences?: UserPreferences;
+  readonly onboardingStatus?: OnboardingStatus;
+  readonly onboardingVersion?: number;
+  readonly onboardingCompletedAt?: ISODateString | null;
+  readonly financialProfile?: UserFinancialProfile | null;
   readonly createdAt: ISODateString;
   readonly updatedAt?: ISODateString;
 }

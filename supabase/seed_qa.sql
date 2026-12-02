@@ -220,11 +220,16 @@ BEGIN
   )
   ON CONFLICT DO NOTHING;
 
-  INSERT INTO public.profiles (id, display_name, default_currency)
-  VALUES (p_id, p_display_name, 'INR')
+  INSERT INTO public.profiles (
+    id, display_name, default_currency, onboarding_status, onboarding_version, onboarding_completed_at
+  )
+  VALUES (p_id, p_display_name, 'INR', 'completed', 1, now())
   ON CONFLICT (id) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     default_currency = 'INR',
+    onboarding_status = 'completed',
+    onboarding_version = GREATEST(public.profiles.onboarding_version, 1),
+    onboarding_completed_at = COALESCE(public.profiles.onboarding_completed_at, now()),
     updated_at = now();
 
   INSERT INTO public.user_access_status (user_id, status, reason_code, changed_by)

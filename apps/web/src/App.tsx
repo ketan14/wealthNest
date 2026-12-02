@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { isOnboardingRequired } from '@wealthnest/domain';
 import { AppShell } from '@/components/layout/AppShell';
 import { HomePage } from '@/pages/HomePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -35,6 +36,9 @@ const DocumentsPage = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const OnboardingPage = lazy(() =>
+  import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
 );
 
 const AdminDashboardPage = lazy(() =>
@@ -82,15 +86,19 @@ import { RepositoryProvider } from '@/lib/persistence/repository-context';
 import { HouseholdProvider } from '@/lib/supabase/household-context';
 import { AdminProvider } from '@/lib/admin/admin-context';
 import { SupportSessionProvider } from '@/lib/admin/support-session-context';
-import { PreferencesProvider } from '@/lib/preferences/preferences-context';
+import { PreferencesProvider, usePreferences } from '@/lib/preferences/preferences-context';
 import { PrivacyProvider } from '@/lib/preferences/privacy-context';
 import { FamilyProvider } from '@/lib/family/family-context';
 import { ToastProvider } from '@/components/ui/Toast';
+import { toValidUuidOrNull } from '@/lib/supabase/uuid-utils';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading, isPasswordRecovery } = useAuth();
+  const { onboardingStatus, isLoading: prefsLoading } = usePreferences();
+  const location = useLocation();
+  const hasLiveUuidUser = Boolean(toValidUuidOrNull(user?.id));
 
-  if (isLoading) {
+  if (isLoading || (hasLiveUuidUser && prefsLoading)) {
     return <RouteLoadingFallback />;
   }
 
@@ -100,6 +108,38 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (
+    hasLiveUuidUser &&
+    isOnboardingRequired(onboardingStatus) &&
+    !location.pathname.startsWith('/settings')
+  ) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function OnboardingRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading, isPasswordRecovery } = useAuth();
+  const { onboardingStatus, isLoading: prefsLoading } = usePreferences();
+  const hasLiveUuidUser = Boolean(toValidUuidOrNull(user?.id));
+
+  if (isLoading || (hasLiveUuidUser && prefsLoading)) {
+    return <RouteLoadingFallback />;
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (hasLiveUuidUser && !isOnboardingRequired(onboardingStatus)) {
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
@@ -138,6 +178,14 @@ export function App() {
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/invite" element={<InviteAcceptPage />} />
+                        <Route
+                          path="/onboarding"
+                          element={
+                            <OnboardingRoute>
+                              <OnboardingPage />
+                            </OnboardingRoute>
+                          }
+                        />
 
                         {/* Investor App Shell (Authenticated) */}
                         <Route
