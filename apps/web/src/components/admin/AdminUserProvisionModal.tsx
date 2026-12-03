@@ -152,6 +152,8 @@ export function AdminUserProvisionModal({
         initialPlanTier
       );
 
+      const appliedPlan = created.planTier ?? initialPlanTier;
+
       await adminAdapter.recordLog({
         actorUserId: adminActor.userId,
         actorName: adminActor.displayName,
@@ -162,7 +164,7 @@ export function AdminUserProvisionModal({
         safeMetadata: {
           email: inviteEmail.trim(),
           role: inviteRole,
-          plan_tier: created.planTier,
+          plan_tier: appliedPlan,
         },
       });
 
@@ -171,7 +173,7 @@ export function AdminUserProvisionModal({
         password: userPassword,
         displayName,
         role: inviteRole || 'Standard Investor',
-        planTier: created.planTier,
+        planTier: appliedPlan,
       });
       onSuccess(`Account created for ${inviteEmail.trim()}`);
     } catch (err: any) {

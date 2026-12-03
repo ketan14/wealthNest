@@ -487,7 +487,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
     displayName: string,
     initialRole?: PlatformRole,
     initialPlanTier?: PlanTier
-  ): Promise<{ userId: string; email: string; planTier: PlanTier }> {
+  ): Promise<{ userId: string; email: string; planTier?: PlanTier }> {
     const trimmedEmail = email.trim();
     const trimmedName = displayName.trim() || trimmedEmail.split('@')[0] || 'Investor';
     const resolvedPlan = normalizePlanTier(initialPlanTier);
@@ -499,7 +499,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
           password,
           displayName: trimmedName,
           initialRole,
-          initialPlanTier: resolvedPlan,
+          ...(initialPlanTier ? { initialPlanTier: resolvedPlan } : {}),
         },
       });
 
@@ -535,7 +535,9 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
       };
       DEMO_ADMIN_USERS.unshift(newUser);
 
-      return { userId, email: createdEmail, planTier: appliedPlan };
+      return initialPlanTier || data?.planTier
+        ? { userId, email: createdEmail, planTier: appliedPlan }
+        : { userId, email: createdEmail };
     } catch (err: any) {
       const isTestFallback = import.meta.env?.MODE === 'test';
       const isNetworkError =
@@ -558,7 +560,9 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
           householdCount: 1,
         };
         DEMO_ADMIN_USERS.unshift(newUser);
-        return { userId: fallbackId, email: trimmedEmail, planTier: resolvedPlan };
+        return initialPlanTier
+          ? { userId: fallbackId, email: trimmedEmail, planTier: resolvedPlan }
+          : { userId: fallbackId, email: trimmedEmail };
       }
 
       throw err;

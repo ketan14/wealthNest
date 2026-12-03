@@ -561,9 +561,9 @@ describe('Phase 7: Complete Admin Portal, User Management & Security Verificatio
 
       await waitFor(() => {
         expect(screen.getAllByText('Onboarded v1').length).toBeGreaterThan(0);
-        expect(screen.getByText('Grandfathered')).toBeInTheDocument();
-        expect(screen.getByText('Setup In Progress')).toBeInTheDocument();
-        expect(screen.getByText('Setup Pending')).toBeInTheDocument();
+        expect(screen.getAllByText('Grandfathered').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Setup In Progress').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Setup Pending').length).toBeGreaterThan(0);
       });
 
       fireEvent.click(screen.getByRole('button', { name: /Create User/i }));

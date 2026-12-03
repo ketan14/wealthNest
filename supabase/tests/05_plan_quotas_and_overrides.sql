@@ -37,13 +37,14 @@ SELECT is(
 INSERT INTO public.assets (id, household_id, name, asset_class_id, visibility, created_by)
 VALUES ('77777777-7777-7777-7777-777777777710'::uuid, current_setting('test.plan_hh')::uuid, 'Nifty Bees ETF', 'equity', 'household_shared', '77777777-7777-7777-7777-777777777701'::uuid);
 
-INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, visibility, created_by)
+INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, folio_number, visibility, created_by)
 SELECT
   current_setting('test.plan_hh')::uuid,
   '77777777-7777-7777-7777-777777777710'::uuid,
   g,
   10000,
   12000,
+  'FOLIO-' || g::text,
   'household_shared',
   '77777777-7777-7777-7777-777777777701'::uuid
 FROM generate_series(1, 5) AS g;
@@ -65,7 +66,7 @@ SELECT throws_ok(
 -- 4: Free tier blocks 6th investment holding
 SELECT throws_ok(
   format(
-    $$INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, visibility, created_by) VALUES (%L::uuid, '77777777-7777-7777-7777-777777777710'::uuid, 1, 10000, 12000, 'household_shared', '77777777-7777-7777-7777-777777777701'::uuid)$$,
+    $$INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, folio_number, visibility, created_by) VALUES (%L::uuid, '77777777-7777-7777-7777-777777777710'::uuid, 1, 10000, 12000, 'FOLIO-6', 'household_shared', '77777777-7777-7777-7777-777777777701'::uuid)$$,
     current_setting('test.plan_hh')
   ),
   'P0001',
@@ -103,7 +104,7 @@ SELECT lives_ok(
 SELECT set_config('request.jwt.claims', '{"sub":"77777777-7777-7777-7777-777777777701","role":"authenticated"}', true);
 SELECT lives_ok(
   format(
-    $$INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, visibility, created_by) VALUES (%L::uuid, '77777777-7777-7777-7777-777777777710'::uuid, 1, 10000, 12000, 'household_shared', '77777777-7777-7777-7777-777777777701'::uuid)$$,
+    $$INSERT INTO public.holdings (household_id, asset_id, quantity, unit_cost_cents, current_value_cents, folio_number, visibility, created_by) VALUES (%L::uuid, '77777777-7777-7777-7777-777777777710'::uuid, 1, 10000, 12000, 'FOLIO-6', 'household_shared', '77777777-7777-7777-7777-777777777701'::uuid)$$,
     current_setting('test.plan_hh')
   ),
   'custom_limits override permits 6th holding on free plan'

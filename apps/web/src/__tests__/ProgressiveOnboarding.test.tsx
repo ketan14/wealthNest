@@ -135,7 +135,23 @@ describe('Phase 19: Progressive Onboarding Wizard, Route Gating & Settings Profi
     } as any);
 
     setupSupabaseTableMocks({ onboardingStatus: 'not_started' });
-    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+    vi.mocked(supabase.rpc).mockImplementation((fnName: string) => {
+      if (fnName === 'get_my_households') {
+        return Promise.resolve({
+          data: [
+            {
+              id: '22222222-2222-4222-8222-222222222299',
+              name: 'Mehta Family Office',
+              household_role: 'primary_owner',
+              status: 'active',
+              plan_tier: 'pro',
+            },
+          ],
+          error: null,
+        }) as any;
+      }
+      return Promise.resolve({ data: [], error: null }) as any;
+    });
 
     render(<App />);
 
@@ -302,7 +318,23 @@ describe('Phase 19: Progressive Onboarding Wizard, Route Gating & Settings Profi
         risk_profile: 'moderate',
       },
     });
-    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+    vi.mocked(supabase.rpc).mockImplementation((fnName: string) => {
+      if (fnName === 'get_my_households') {
+        return Promise.resolve({
+          data: [
+            {
+              id: '22222222-2222-4222-8222-222222222299',
+              name: 'Mehta Family Office',
+              household_role: 'primary_owner',
+              status: 'active',
+              plan_tier: 'pro',
+            },
+          ],
+          error: null,
+        }) as any;
+      }
+      return Promise.resolve({ data: [], error: null }) as any;
+    });
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -372,7 +404,23 @@ describe('Phase 19: Progressive Onboarding Wizard, Route Gating & Settings Profi
         risk_profile: 'aggressive',
       },
     });
-    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+    vi.mocked(supabase.rpc).mockImplementation((fnName: string) => {
+      if (fnName === 'get_my_households') {
+        return Promise.resolve({
+          data: [
+            {
+              id: '22222222-2222-4222-8222-222222222299',
+              name: 'Mehta Family Office',
+              household_role: 'primary_owner',
+              status: 'active',
+              plan_tier: 'pro',
+            },
+          ],
+          error: null,
+        }) as any;
+      }
+      return Promise.resolve({ data: [], error: null }) as any;
+    });
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -405,7 +453,11 @@ describe('Phase 19: Progressive Onboarding Wizard, Route Gating & Settings Profi
     expect(screen.getByText(/Calibrated: Business Owner \/ Entrepreneur \(12m\)/i)).toBeInTheDocument();
 
     // Open Create Goal modal and select Retirement / FIRE
-    fireEvent.click(screen.getByRole('button', { name: /Create Goal/i }));
+    await waitFor(() => {
+      const btns = screen.getAllByRole('button', { name: /Create Goal/i });
+      expect(btns[0]).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Create Goal/i })[0]!);
     fireEvent.click(await screen.findByText(/Retirement \/ FIRE/i));
 
     const dateInput = screen.getByLabelText(/Target Maturity Date/i) as HTMLInputElement;
