@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   PieChart,
@@ -39,22 +39,30 @@ export function Sidebar() {
   return (
     <aside
       data-testid="desktop-sidebar"
-      className="hidden md:flex md:w-64 border-r border-border bg-card/60 backdrop-blur-md flex-col justify-between p-4 h-full overflow-y-auto shrink-0 select-none"
+      className="hidden md:flex md:w-64 border-r border-border bg-card/60 backdrop-blur-md flex-col h-full shrink-0 select-none"
     >
-      <div>
-        {/* Brand Logo & Title */}
-        <div className="flex items-center gap-3 px-3 py-4 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-emerald-500/20">
-            <ShieldCheck className="w-6 h-6 text-slate-950" />
-          </div>
-          <div>
-            <h1 className="font-bold text-lg leading-tight tracking-tight text-foreground">
+      {/* Brand Logo & Title — aligned with 64px Header bar & nav column */}
+      <div className="h-16 px-5 border-b border-border flex items-center shrink-0">
+        <Link to="/" className="flex items-center gap-3 min-w-0 group">
+          <img
+            src="/icon-192.png"
+            alt="WealthNest logo"
+            width={36}
+            height={36}
+            className="w-9 h-9 rounded-xl object-contain shrink-0 shadow-md shadow-emerald-500/15 group-hover:scale-105 transition-transform duration-150"
+          />
+          <div className="min-w-0 flex flex-col justify-center">
+            <h1 className="font-bold text-base leading-none tracking-tight text-foreground truncate">
               WealthNest
             </h1>
-            <p className="text-xs text-muted-foreground font-mono">v0.1.0-alpha</p>
+            <p className="text-[11px] text-muted-foreground font-mono leading-none mt-1">
+              v0.1.0-alpha
+            </p>
           </div>
-        </div>
+        </Link>
+      </div>
 
+      <div className="flex-1 flex flex-col justify-between p-4 overflow-y-auto min-h-0">
         {/* Navigation Items */}
         <nav className="space-y-1">
           {navItems.map((item) => (
@@ -99,10 +107,9 @@ export function Sidebar() {
             </div>
           )}
         </nav>
-      </div>
 
-      {/* Vault Security Badge */}
-      <div className="p-3 rounded-lg bg-accent/50 border border-border/60 text-xs text-muted-foreground">
+        {/* Vault Security Badge */}
+      <div className="mt-4 p-3 rounded-lg bg-accent/50 border border-border/60 text-xs text-muted-foreground shrink-0">
         <div className="flex items-center gap-1.5 font-medium text-foreground mb-1">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
           <span>Private Vault</span>
@@ -110,6 +117,7 @@ export function Sidebar() {
         <p className="text-[11px] leading-relaxed">
           Client-side encrypted storage with exact paise ledger precision.
         </p>
+      </div>
       </div>
     </aside>
   );

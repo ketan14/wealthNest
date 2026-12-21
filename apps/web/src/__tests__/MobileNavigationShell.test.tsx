@@ -57,6 +57,10 @@ describe('Phase 9.2: Mobile Navigation Shell & Ergonomics', () => {
     expect(sidebar).toHaveClass('hidden');
     expect(sidebar).toHaveClass('md:flex');
     expect(sidebar).toHaveClass('md:w-64');
+
+    const logoImg = screen.getByAltText('WealthNest logo');
+    expect(logoImg).toBeInTheDocument();
+    expect(logoImg).toHaveAttribute('src', '/icon-192.png');
   });
 
   it('TC-9.2-01C: enforces touch-action manipulation, callout suppression, and overscroll containment in CSS', () => {

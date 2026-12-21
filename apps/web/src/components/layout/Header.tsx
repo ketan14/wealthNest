@@ -16,7 +16,6 @@ import {
   Wifi,
   Server,
   Search,
-  ShieldCheck,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -86,9 +85,13 @@ export function Header({ onOpenCommandPalette }: HeaderProps) {
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {/* Compact Brand on Mobile */}
         <Link to="/" className="flex md:hidden items-center gap-2 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 shadow-sm">
-            <ShieldCheck className="w-4 h-4 text-slate-950" />
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="WealthNest logo"
+            width={28}
+            height={28}
+            className="w-7 h-7 rounded-lg object-contain shrink-0 shadow-sm"
+          />
           <span className="font-bold text-sm tracking-tight text-foreground">WealthNest</span>
         </Link>
 

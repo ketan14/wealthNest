@@ -8,7 +8,6 @@ import {
   FileText,
   Sliders,
   ArrowLeft,
-  ShieldAlert,
 } from 'lucide-react';
 import { useAdmin } from '../../lib/admin/admin-context';
 import { PlatformRole } from '@wealthnest/domain';
@@ -34,20 +33,24 @@ export function AdminSidebar() {
   return (
     <aside className="w-64 bg-slate-950/90 border-r border-slate-800/80 backdrop-blur-xl flex flex-col shrink-0 min-h-screen">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="font-bold text-white text-base tracking-tight leading-none">
+      <div className="h-16 px-5 border-b border-slate-800/80 flex items-center shrink-0">
+        <Link to="/admin" className="flex items-center gap-3 min-w-0 group">
+          <img
+            src="/icon-192.png"
+            alt="WealthNest logo"
+            width={36}
+            height={36}
+            className="w-9 h-9 rounded-xl object-contain shrink-0 shadow-md shadow-cyan-500/15 group-hover:scale-105 transition-transform duration-150"
+          />
+          <div className="min-w-0 flex flex-col justify-center">
+            <h1 className="font-bold text-white text-base tracking-tight leading-none truncate">
               WealthNest
             </h1>
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-cyan-400">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-cyan-400 leading-none mt-1">
               Admin Portal
             </span>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Active Role Indicator */}
