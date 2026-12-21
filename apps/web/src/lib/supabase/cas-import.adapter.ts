@@ -16,6 +16,66 @@ export class SupabaseCasImportAdapter implements CasImportRepositoryPort {
       const validMemberId = toValidUuidOrNull(params.memberId);
       const validAccountId = toValidUuidOrNull(params.accountId);
 
+      // Attempt atomic single-transaction batch commit via confirm_cas_import_batch_atomic (FIN-04)
+      const rpcItems = params.items.map((item) => ({
+        name: item.name,
+        isin: item.isin ?? null,
+        ticker: item.ticker ?? null,
+        asset_class_id: item.assetClassId,
+        instrument_type: item.instrumentType ?? null,
+        amc_name: item.amcName ?? null,
+        currency: item.currency || 'INR',
+        quantity: item.quantity,
+        unit_cost_cents: item.unitCostCents,
+        current_value_cents: item.currentValueCents,
+        folio_number: item.folioNumber ?? null,
+        demat_account_id: item.dematAccountId ?? null,
+        scheme_plan: item.schemePlan ?? null,
+        cost_basis_verified: item.costBasisVerified ?? true,
+      }));
+
+      const { data: rpcData, error: rpcErr } = await supabase.rpc(
+        'confirm_cas_import_batch_atomic',
+        {
+          p_household_id: householdId,
+          p_items: rpcItems,
+          p_member_id: validMemberId,
+          p_account_id: validAccountId,
+          p_visibility: visibility,
+          p_wipe_existing_for_member: Boolean(params.wipeExistingForMember),
+        }
+      );
+
+      if (!rpcErr && rpcData?.success) {
+        const importedCount = Number(rpcData.imported ?? 0);
+        const updatedCount = Number(rpcData.updated ?? 0);
+        const failedCount = Number(rpcData.failed ?? 0);
+        return ok({
+          batchId: `atomic-${Date.now()}`,
+          total: params.items.length,
+          imported: importedCount,
+          updated: updatedCount,
+          skipped: Math.max(0, params.items.length - importedCount - updatedCount - failedCount),
+          failed: failedCount,
+          wiped: Number(rpcData.wiped ?? 0),
+          equitiesImported: Number(rpcData.equities_imported ?? 0),
+          equitiesUpdated: Number(rpcData.equities_updated ?? 0),
+          mutualFundsImported: Number(rpcData.mutual_funds_imported ?? 0),
+          mutualFundsUpdated: Number(rpcData.mutual_funds_updated ?? 0),
+        });
+      }
+
+      // Propagate real server errors (quota exceeded, permission denied, validation);
+      // only fall back to sequential loop if the RPC is not yet deployed (42883 / PGRST202).
+      if (
+        rpcErr &&
+        rpcErr.code !== '42883' &&
+        rpcErr.code !== 'PGRST202' &&
+        !rpcErr.message.toLowerCase().includes('could not find the function')
+      ) {
+        return err(new Error(rpcErr.message));
+      }
+
       let imported = 0;
       let updated = 0;
       let failed = 0;

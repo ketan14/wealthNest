@@ -17,7 +17,16 @@ import { toValidUuidOrNull } from '../supabase/uuid-utils';
 
 const LEGAL_NAME_STORAGE_PREFIX = 'wealthnest_legal_name_';
 
-function readStoredLegalName(userId: string): string {
+function readStoredLegalName(userId: string, isLiveAuthenticated: boolean): string {
+  if (isLiveAuthenticated) {
+    // DPDP / MOB-SEC-02: Purge any legacy legalName cached in localStorage for authenticated users
+    try {
+      window.localStorage.removeItem(`${LEGAL_NAME_STORAGE_PREFIX}${userId}`);
+    } catch {
+      // ignore storage errors
+    }
+    return '';
+  }
   try {
     return window.localStorage.getItem(`${LEGAL_NAME_STORAGE_PREFIX}${userId}`) || '';
   } catch {
@@ -25,7 +34,15 @@ function readStoredLegalName(userId: string): string {
   }
 }
 
-function writeStoredLegalName(userId: string, legalName: string): void {
+function writeStoredLegalName(
+  userId: string,
+  legalName: string,
+  isLiveAuthenticated: boolean
+): void {
+  if (isLiveAuthenticated) {
+    // Never persist authenticated legalName PII in browser localStorage
+    return;
+  }
   try {
     const key = `${LEGAL_NAME_STORAGE_PREFIX}${userId}`;
     if (legalName) {
@@ -95,7 +112,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_USER_PREFERENCES);
   const [displayName, setDisplayName] = useState<string>('WealthNest Investor');
-  const [legalName, setLegalName] = useState<string>(() => readStoredLegalName(userId));
+  const [legalName, setLegalName] = useState<string>(() =>
+    readStoredLegalName(userId, hasLiveUuidUser)
+  );
   const [email, setEmail] = useState<string>(user?.email || 'investor@wealthnest.in');
   const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatus>('completed');
   const [onboardingVersion, setOnboardingVersion] = useState<number>(1);
@@ -106,7 +125,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const loadUserProfile = useCallback(
     async (isMountedCheck?: () => boolean) => {
-      const storedLegal = readStoredLegalName(userId);
+      const storedLegal = readStoredLegalName(userId, hasLiveUuidUser);
       const fallbackLegal =
         storedLegal ||
         (typeof user?.user_metadata?.legal_name === 'string' ? user.user_metadata.legal_name : '');
@@ -133,9 +152,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       } else if (user) {
         setEmail(user.email || 'investor@wealthnest.in');
         setDisplayName(
-          user.user_metadata?.full_name ||
-            user.user_metadata?.display_name ||
-            'WealthNest Investor'
+          user.user_metadata?.full_name || user.user_metadata?.display_name || 'WealthNest Investor'
         );
         setOnboardingStatus('completed');
         setOnboardingVersion(0);
@@ -188,7 +205,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const updateLegalNameHandler = async (name: string) => {
     const trimmed = name.trim();
     setLegalName(trimmed);
-    writeStoredLegalName(userId, trimmed);
+    writeStoredLegalName(userId, trimmed, hasLiveUuidUser);
   };
 
   const saveOnboardingDraftHandler = async (draft: SaveOnboardingDraftInput): Promise<boolean> => {

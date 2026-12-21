@@ -299,6 +299,15 @@ export class SupabaseFamilyAdapter implements FamilyRepositoryPort {
     }
   }
 
+  private clearLegacyLocalPii(): void {
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_MEMBERS_KEY);
+      localStorage.removeItem(LOCAL_STORAGE_ACCOUNTS_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
   async getMembersByHousehold(householdId: string): Promise<Result<readonly FamilyMemberDto[]>> {
     try {
       if (!householdId || householdId.startsWith('demo-')) {
@@ -309,6 +318,9 @@ export class SupabaseFamilyAdapter implements FamilyRepositoryPort {
       if (!validHouseholdId) {
         return ok([]);
       }
+
+      // DPDP / MOB-SEC-02: Never retain family member PII (names, masked PANs) in browser localStorage for authenticated sessions
+      this.clearLegacyLocalPii();
 
       const { data, error } = await supabase
         .from('family_members')
@@ -424,7 +436,9 @@ export class SupabaseFamilyAdapter implements FamilyRepositoryPort {
     }
   }
 
-  async getAccountsByHousehold(householdId: string): Promise<Result<readonly PortfolioAccountDto[]>> {
+  async getAccountsByHousehold(
+    householdId: string
+  ): Promise<Result<readonly PortfolioAccountDto[]>> {
     try {
       if (!householdId || householdId.startsWith('demo-')) {
         return ok(this.getLocalAccounts());

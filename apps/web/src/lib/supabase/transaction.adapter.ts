@@ -112,8 +112,48 @@ export class SupabaseTransactionAdapter implements TransactionRepositoryPort {
       const actorId = toValidUuidOrNull(params.userId);
       const transactionDate = params.transactionDate || new Date().toISOString();
 
-      // Attempt atomic execution via record_transaction_atomic RPC (FIN-02)
+      // Attempt atomic execution via transfer_between_accounts_atomic for inter-account transfers,
+      // or record_transaction_atomic for standard ledger entries (FIN-02).
       const validAssetId = toValidUuidOrNull(params.assetId);
+      const validSourceAccountId = toValidUuidOrNull(params.accountId);
+      const validDestAccountId = toValidUuidOrNull(params.destinationAccountId);
+
+      if (params.type === 'transfer' && validSourceAccountId && validDestAccountId) {
+        const { data: transferRpcData, error: transferRpcErr } = await supabase.rpc(
+          'transfer_between_accounts_atomic',
+          {
+            p_household_id: householdId,
+            p_source_account_id: validSourceAccountId,
+            p_destination_account_id: validDestAccountId,
+            p_amount_cents: params.amountCents,
+            p_transaction_date: transactionDate,
+            p_currency: params.currency || 'INR',
+            p_member_id: toValidUuidOrNull(params.memberId),
+            p_notes: params.notes || null,
+            p_visibility: visibility,
+          }
+        );
+
+        if (!transferRpcErr && transferRpcData?.success) {
+          return ok({
+            id: transferRpcData.transaction_id,
+            householdId,
+            userId: actorId ?? householdId,
+            visibility,
+            createdBy: actorId ?? undefined,
+            type: params.type,
+            amountCents: params.amountCents,
+            currency: params.currency || 'INR',
+            transactionDate,
+            notes: params.notes,
+            memberId: params.memberId,
+            accountId: params.accountId,
+            destinationAccountId: params.destinationAccountId,
+            createdAt: transactionDate,
+          });
+        }
+      }
+
       const { data: rpcData, error: rpcErr } = await supabase.rpc('record_transaction_atomic', {
         p_household_id: householdId,
         p_type: params.type,
@@ -190,9 +230,7 @@ export class SupabaseTransactionAdapter implements TransactionRepositoryPort {
         .single();
 
       if (error || !data) {
-        return err(
-          new Error(`Failed to record transaction: ${error?.message || 'Unknown error'}`)
-        );
+        return err(new Error(`Failed to record transaction: ${error?.message || 'Unknown error'}`));
       }
 
       if (visibility === 'restricted' && params.restrictedGranteeUserIds?.length) {

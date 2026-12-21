@@ -41,6 +41,99 @@ export class SupabaseBackupAdapter implements BackupPort {
         actorId ?? undefined
       );
 
+      // Attempt atomic single-transaction restore via restore_portfolio_atomic (FIN-05)
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('restore_portfolio_atomic', {
+        p_household_id: householdId,
+        p_holdings: backup.holdings.map((h) => ({
+          asset_id: h.assetId,
+          holding_id: h.holdingId,
+          visibility: h.visibility ?? 'household_shared',
+          name: h.name,
+          ticker: h.ticker ?? null,
+          isin: h.isin ?? null,
+          asset_class_id: h.assetClassId,
+          currency: h.currency || 'INR',
+          quantity: h.quantity,
+          unit_cost_cents: h.unitCostCents,
+          current_value_cents: h.currentValueCents,
+          member_id: toValidUuidOrNull(h.memberId),
+          account_id: toValidUuidOrNull(h.accountId),
+          demat_account_id: h.dematAccountId ?? null,
+          folio_number: h.folioNumber ?? null,
+          amc_name: h.amcName ?? null,
+          scheme_plan: h.schemePlan ?? null,
+          cost_basis_verified: h.costBasisVerified ?? true,
+        })),
+        p_transactions: backup.transactions.map((t) => ({
+          id: t.id,
+          visibility: t.visibility ?? 'household_shared',
+          asset_id: toValidUuidOrNull(t.assetId),
+          type: t.type,
+          quantity: t.quantity ?? null,
+          amount_cents: t.amountCents,
+          currency: t.currency || 'INR',
+          transaction_date: t.transactionDate,
+          notes: t.notes ?? null,
+          member_id: toValidUuidOrNull(t.memberId),
+          account_id: toValidUuidOrNull(t.accountId),
+        })),
+        p_liabilities: backup.liabilities.map((l) => ({
+          id: l.id,
+          visibility: l.visibility ?? 'household_shared',
+          name: l.name,
+          loan_type: l.loanType,
+          lender: l.lender,
+          account_number: l.accountNumber ?? null,
+          original_principal_cents: Number(l.originalPrincipalCents),
+          interest_rate: l.interestRate,
+          interest_type: l.interestType || 'floating',
+          tenure_months: l.tenureMonths ?? null,
+          emi_amount_cents: Number(l.emiAmountCents),
+          currency: l.currency || 'INR',
+          start_date: l.startDate ?? null,
+          end_date: l.endDate ?? null,
+          status: l.status,
+          linked_asset_id: toValidUuidOrNull(l.linkedAssetId),
+          member_id: toValidUuidOrNull(l.memberId),
+          notes: l.notes ?? null,
+        })),
+        p_goals: (backup.goals || []).map((g) => ({
+          id: g.id,
+          visibility: g.visibility ?? 'household_shared',
+          name: g.name,
+          category: g.category,
+          target_amount_cents: Number(g.targetAmountCents),
+          current_amount_cents: Number(
+            (g as { currentSavedCents?: number }).currentSavedCents ?? 0
+          ),
+          target_date: g.targetDate ?? null,
+          priority: g.priority,
+          inflation_rate: g.inflationRate,
+          expected_return_rate: g.expectedReturnRate,
+          currency: g.currency || 'INR',
+          notes: g.notes ?? null,
+          member_id: toValidUuidOrNull(g.memberId),
+        })),
+      });
+
+      if (!rpcErr && rpcData?.success) {
+        return ok({
+          restoredHoldings: Number(rpcData.restored_holdings ?? 0),
+          restoredTransactions: Number(rpcData.restored_transactions ?? 0),
+          restoredLiabilities: Number(rpcData.restored_liabilities ?? 0),
+          restoredGoals: Number(rpcData.restored_goals ?? 0),
+        });
+      }
+
+      if (
+        rpcErr &&
+        rpcErr.code !== '42883' &&
+        rpcErr.code !== 'PGRST202' &&
+        !rpcErr.message.toLowerCase().includes('could not find the function')
+      ) {
+        return err(new Error(`Failed to restore backup: ${rpcErr.message}`));
+      }
+
       let restoredHoldings = 0;
       let restoredTransactions = 0;
       let restoredLiabilities = 0;
@@ -262,8 +355,8 @@ export class SupabaseBackupAdapter implements BackupPort {
       }
 
       // Fallback count query if migration 26 has not been applied yet on local DB
-      const [holdingsRes, liabilitiesRes, txRes, goalsRes, docsRes, batchesRes] =
-        await Promise.all([
+      const [holdingsRes, liabilitiesRes, txRes, goalsRes, docsRes, batchesRes] = await Promise.all(
+        [
           supabase
             .from('holdings')
             .select('id, assets!inner(asset_class_id)')
@@ -288,7 +381,8 @@ export class SupabaseBackupAdapter implements BackupPort {
             .from('import_batches')
             .select('id', { count: 'exact', head: true })
             .eq('household_id', validHouseholdId),
-        ]);
+        ]
+      );
 
       const holdingRows = (holdingsRes.data || []) as unknown as Array<{
         id: string;
