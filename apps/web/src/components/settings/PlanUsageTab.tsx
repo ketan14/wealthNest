@@ -20,7 +20,31 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DirectPaymentPanel, DirectPaymentSubmission } from '@/components/plans/DirectPaymentPanel';
 import { supabase } from '@/lib/supabase/client';
-import { CheckCircle2, Clock, Crown, Lock, Send, ShieldCheck, Sparkles, User } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Crown,
+  Lock,
+  Printer,
+  Receipt,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  User,
+} from 'lucide-react';
+
+interface BillingInvoiceRow {
+  readonly id: string;
+  readonly invoice_number: string;
+  readonly provider: string;
+  readonly payment_reference: string | null;
+  readonly plan_tier: string;
+  readonly billing_interval: string;
+  readonly amount_paise: number;
+  readonly currency: string;
+  readonly status: string;
+  readonly issued_at: string;
+}
 
 const EMPTY_USAGE: PlanUsageCounts = {
   holdings: 0,
@@ -58,6 +82,7 @@ export function PlanUsageTab() {
     documents: isDemoOrUnauth ? 4 : 0,
   }));
   const [pendingRequest, setPendingRequest] = useState<PlanUpgradeRequest | null>(null);
+  const [invoices, setInvoices] = useState<BillingInvoiceRow[]>([]);
   const [isLoadingUsage, setIsLoadingUsage] = useState(false);
 
   const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'pro' | 'family'>(
@@ -95,6 +120,18 @@ export function PlanUsageTab() {
         if (!cancelled && isOk(res)) {
           setUsage(res.value.usage);
           setPendingRequest(res.value.pendingRequest ?? null);
+        }
+
+        const { data: invoiceRows } = await supabase
+          .from('billing_invoices')
+          .select(
+            'id, invoice_number, provider, payment_reference, plan_tier, billing_interval, amount_paise, currency, status, issued_at'
+          )
+          .eq('household_id', activeHouseholdId)
+          .order('issued_at', { ascending: false });
+
+        if (!cancelled && Array.isArray(invoiceRows)) {
+          setInvoices(invoiceRows as BillingInvoiceRow[]);
         }
       } finally {
         if (!cancelled) setIsLoadingUsage(false);
@@ -500,6 +537,73 @@ export function PlanUsageTab() {
           {submitError && (
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
               {submitError}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Billing & Invoice History (Phase 3A) */}
+      <Card className="border-slate-800/80 bg-slate-900/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-bold text-white flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-emerald-400" />
+            <span>Billing &amp; Invoice History</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {invoices.length === 0 ? (
+            <p className="text-xs text-slate-400">
+              No paid invoices issued for this household yet. Verified UPI / NEFT upgrades generate
+              numbered receipts here automatically.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {invoices.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-semibold text-white">
+                        {inv.invoice_number}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-300 uppercase"
+                      >
+                        {inv.status}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-400">
+                      {PLAN_ENTITLEMENTS[(inv.plan_tier as PlanTier) || 'pro']?.name ||
+                        inv.plan_tier}{' '}
+                      ({inv.billing_interval}) • {inv.provider.replace('manual_', '').toUpperCase()}
+                      {inv.payment_reference ? ` • UTR: ${inv.payment_reference}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className="font-semibold text-white">
+                        ₹{(Number(inv.amount_paise || 0) / 100).toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {new Date(inv.issued_at).toLocaleDateString('en-IN')}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.print()}
+                      className="h-8 text-xs gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print</span>
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>

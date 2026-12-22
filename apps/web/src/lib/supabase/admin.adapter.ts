@@ -344,11 +344,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         createdAt: new Date().toISOString(),
       });
 
-      if (
-        err?.message &&
-        err.message !== 'Test fallback' &&
-        !err.message.includes('fetch')
-      ) {
+      if (err?.message && err.message !== 'Test fallback' && !err.message.includes('fetch')) {
         throw err;
       }
 
@@ -439,11 +435,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         createdAt: new Date().toISOString(),
       });
 
-      if (
-        err?.message &&
-        err.message !== 'Test fallback' &&
-        !err.message.includes('fetch')
-      ) {
+      if (err?.message && err.message !== 'Test fallback' && !err.message.includes('fetch')) {
         throw err;
       }
 
@@ -506,7 +498,9 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
       if (error) {
         let errorMessage = error.message || 'Failed to provision user account';
         try {
-          const contextBody = await (error as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json?.();
+          const contextBody = await (
+            error as { context?: { json?: () => Promise<{ error?: string }> } }
+          ).context?.json?.();
           if (contextBody?.error && typeof contextBody.error === 'string') {
             errorMessage = contextBody.error;
           }
@@ -621,8 +615,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         planBreakdown: {
           free: DEMO_ADMIN_USERS.filter((u) => normalizePlanTier(u.planTier) === 'free').length,
           pro: DEMO_ADMIN_USERS.filter((u) => normalizePlanTier(u.planTier) === 'pro').length,
-          family: DEMO_ADMIN_USERS.filter((u) => normalizePlanTier(u.planTier) === 'family')
-            .length,
+          family: DEMO_ADMIN_USERS.filter((u) => normalizePlanTier(u.planTier) === 'family').length,
         },
         pendingUpgradeRequests: DEMO_UPGRADE_REQUESTS.filter((r) => r.status === 'pending').length,
       };
@@ -739,6 +732,49 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
     adminNotes?: string
   ): Promise<PlanUpgradeRequest> {
     try {
+      // Phase 3A: When approving, prefer admin_approve_payment_and_issue_invoice
+      // so the household plan, subscription, and numbered WN-YYYY-XXXXXX invoice are created atomically.
+      if (decision === 'approved') {
+        const { data: invoiceData, error: invoiceErr } = await supabase.rpc(
+          'admin_approve_payment_and_issue_invoice',
+          {
+            p_request_id: requestId,
+            p_admin_notes: adminNotes || null,
+          }
+        );
+
+        if (!invoiceErr && invoiceData?.success) {
+          return {
+            id: requestId,
+            userId: '',
+            householdId: '',
+            householdName: 'Household',
+            requesterName: 'Investor',
+            requesterEmail: '',
+            currentPlan: 'free',
+            requestedPlan: (invoiceData.plan_tier === 'family' ? 'family' : 'pro') as Exclude<
+              PlanTier,
+              'free'
+            >,
+            status: 'approved',
+            adminNotes: invoiceData.invoice_number
+              ? `Invoice ${invoiceData.invoice_number}${adminNotes ? ` — ${adminNotes}` : ''}`
+              : adminNotes,
+            createdAt: new Date().toISOString(),
+            reviewedAt: new Date().toISOString(),
+          };
+        }
+
+        if (
+          invoiceErr &&
+          invoiceErr.code !== '42883' &&
+          invoiceErr.code !== 'PGRST202' &&
+          !invoiceErr.message.toLowerCase().includes('could not find the function')
+        ) {
+          throw invoiceErr;
+        }
+      }
+
       const { data, error } = await supabase.rpc('admin_review_upgrade_request', {
         p_request_id: requestId,
         p_decision: decision,
@@ -824,11 +860,7 @@ export class SupabaseAdminAdapter implements AdminRepositoryPort, AdminAuditLogP
         createdAt: new Date().toISOString(),
       });
 
-      if (
-        err?.message &&
-        err.message !== 'Test fallback' &&
-        !err.message.includes('fetch')
-      ) {
+      if (err?.message && err.message !== 'Test fallback' && !err.message.includes('fetch')) {
         throw err;
       }
 
