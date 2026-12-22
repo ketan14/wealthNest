@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { InviteAcceptPage } from '@/pages/InviteAcceptPage';
 import { AppLinkListener } from '@/components/common/AppLinkListener';
 import { AndroidBackHandler } from '@/components/common/AndroidBackHandler';
+import { BiometricLockGate } from '@/components/security/BiometricLockGate';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 const PortfolioPage = lazy(() =>
@@ -118,7 +119,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  return <>{children}</>;
+  return <BiometricLockGate>{children}</BiometricLockGate>;
 }
 
 function OnboardingRoute({ children }: { children: React.ReactNode }) {
@@ -162,72 +163,75 @@ export function App() {
       <AuthProvider>
         <RepositoryProvider>
           <HouseholdProvider>
-          <AdminProvider>
-            <SupportSessionProvider>
-              <PreferencesProvider>
-                <PrivacyProvider>
-                  <FamilyProvider>
-                    <ToastProvider>
-                    <BrowserRouter>
-                    <AppLinkListener />
-                    <AndroidBackHandler />
-                    <Suspense fallback={<RouteLoadingFallback />}>
-                      <Routes>
-                        {/* Dedicated Authentication & Invitation Routes */}
-                        <Route path="/signup" element={<SignUpPage />} />
-                        <Route path="/login" element={<LoginPage />} />
-                        <Route path="/reset-password" element={<ResetPasswordPage />} />
-                        <Route path="/invite" element={<InviteAcceptPage />} />
-                        <Route
-                          path="/onboarding"
-                          element={
-                            <OnboardingRoute>
-                              <OnboardingPage />
-                            </OnboardingRoute>
-                          }
-                        />
+            <AdminProvider>
+              <SupportSessionProvider>
+                <PreferencesProvider>
+                  <PrivacyProvider>
+                    <FamilyProvider>
+                      <ToastProvider>
+                        <BrowserRouter>
+                          <AppLinkListener />
+                          <AndroidBackHandler />
+                          <Suspense fallback={<RouteLoadingFallback />}>
+                            <Routes>
+                              {/* Dedicated Authentication & Invitation Routes */}
+                              <Route path="/signup" element={<SignUpPage />} />
+                              <Route path="/login" element={<LoginPage />} />
+                              <Route path="/reset-password" element={<ResetPasswordPage />} />
+                              <Route path="/invite" element={<InviteAcceptPage />} />
+                              <Route
+                                path="/onboarding"
+                                element={
+                                  <OnboardingRoute>
+                                    <OnboardingPage />
+                                  </OnboardingRoute>
+                                }
+                              />
 
-                        {/* Investor App Shell (Authenticated) */}
-                        <Route
-                          path="/"
-                          element={
-                            <ProtectedRoute>
-                              <AppShell />
-                            </ProtectedRoute>
-                          }
-                        >
-                          <Route index element={<HomePage />} />
-                          <Route path="portfolio" element={<PortfolioPage />} />
-                          <Route path="real-estate" element={<RealEstatePage />} />
-                          <Route path="liabilities" element={<LiabilitiesPage />} />
-                          <Route path="transactions" element={<TransactionsPage />} />
-                          <Route path="cashflow" element={<Navigate to="/transactions" replace />} />
-                          <Route path="analytics" element={<AnalyticsPage />} />
-                          <Route path="goals" element={<GoalsPage />} />
-                          <Route path="documents" element={<DocumentsPage />} />
-                          <Route path="settings" element={<SettingsPage />} />
-                          <Route path="*" element={<NotFoundPage />} />
-                        </Route>
+                              {/* Investor App Shell (Authenticated) */}
+                              <Route
+                                path="/"
+                                element={
+                                  <ProtectedRoute>
+                                    <AppShell />
+                                  </ProtectedRoute>
+                                }
+                              >
+                                <Route index element={<HomePage />} />
+                                <Route path="portfolio" element={<PortfolioPage />} />
+                                <Route path="real-estate" element={<RealEstatePage />} />
+                                <Route path="liabilities" element={<LiabilitiesPage />} />
+                                <Route path="transactions" element={<TransactionsPage />} />
+                                <Route
+                                  path="cashflow"
+                                  element={<Navigate to="/transactions" replace />}
+                                />
+                                <Route path="analytics" element={<AnalyticsPage />} />
+                                <Route path="goals" element={<GoalsPage />} />
+                                <Route path="documents" element={<DocumentsPage />} />
+                                <Route path="settings" element={<SettingsPage />} />
+                                <Route path="*" element={<NotFoundPage />} />
+                              </Route>
 
-                        {/* Dedicated Platform Admin Portal */}
-                        <Route path="/admin" element={<AdminLayout />}>
-                          <Route index element={<AdminDashboardPage />} />
-                          <Route path="users" element={<AdminUsersPage />} />
-                          <Route path="users/:userId" element={<AdminUserDetailPage />} />
-                          <Route path="households" element={<AdminHouseholdsPage />} />
-                          <Route path="roles" element={<AdminRolesPage />} />
-                          <Route path="audit-logs" element={<AdminAuditLogsPage />} />
-                          <Route path="settings" element={<AdminSettingsPage />} />
-                        </Route>
-                      </Routes>
-                    </Suspense>
-                    </BrowserRouter>
-                  </ToastProvider>
-                </FamilyProvider>
-                </PrivacyProvider>
-              </PreferencesProvider>
-            </SupportSessionProvider>
-          </AdminProvider>
+                              {/* Dedicated Platform Admin Portal */}
+                              <Route path="/admin" element={<AdminLayout />}>
+                                <Route index element={<AdminDashboardPage />} />
+                                <Route path="users" element={<AdminUsersPage />} />
+                                <Route path="users/:userId" element={<AdminUserDetailPage />} />
+                                <Route path="households" element={<AdminHouseholdsPage />} />
+                                <Route path="roles" element={<AdminRolesPage />} />
+                                <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+                                <Route path="settings" element={<AdminSettingsPage />} />
+                              </Route>
+                            </Routes>
+                          </Suspense>
+                        </BrowserRouter>
+                      </ToastProvider>
+                    </FamilyProvider>
+                  </PrivacyProvider>
+                </PreferencesProvider>
+              </SupportSessionProvider>
+            </AdminProvider>
           </HouseholdProvider>
         </RepositoryProvider>
       </AuthProvider>

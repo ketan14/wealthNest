@@ -52,4 +52,5 @@ export * from './vault/document-vault.js';
 export * from './real-estate/real-estate-metrics.js';
 export * from './reconciliation/cas-broker-reconciler.js';
 export * from './plans/plan-entitlements.js';
+export * from './plans/direct-billing.js';
 export * from './onboarding/onboarding-profile.js';

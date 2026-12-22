@@ -18,16 +18,9 @@ import { useFamily } from '@/lib/family/family-context';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import {
-  CheckCircle2,
-  Clock,
-  Crown,
-  Lock,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  User,
-} from 'lucide-react';
+import { DirectPaymentPanel, DirectPaymentSubmission } from '@/components/plans/DirectPaymentPanel';
+import { supabase } from '@/lib/supabase/client';
+import { CheckCircle2, Clock, Crown, Lock, Send, ShieldCheck, Sparkles, User } from 'lucide-react';
 
 const EMPTY_USAGE: PlanUsageCounts = {
   holdings: 0,
@@ -135,9 +128,7 @@ export function PlanUsageTab() {
           createdAt: new Date().toISOString(),
         };
         setPendingRequest(mockReq);
-        setSubmitMessage(
-          `Upgrade request for ${PLAN_ENTITLEMENTS[requestedPlan].name} submitted!`
-        );
+        setSubmitMessage(`Upgrade request for ${PLAN_ENTITLEMENTS[requestedPlan].name} submitted!`);
         return;
       }
 
@@ -231,13 +222,7 @@ export function PlanUsageTab() {
               {PLAN_QUOTA_RESOURCES.map((resource) => {
                 const label = getResourceLabel(resource);
                 const count = (usage || EMPTY_USAGE)[resource] ?? 0;
-                const evalResult = evaluatePlanQuota(
-                  planTier,
-                  resource,
-                  count,
-                  1,
-                  customLimits
-                );
+                const evalResult = evaluatePlanQuota(planTier, resource, count, 1, customLimits);
                 const pct =
                   evalResult.limit && evalResult.limit > 0
                     ? Math.min(100, Math.round((evalResult.current / evalResult.limit) * 100))
@@ -416,27 +401,93 @@ export function PlanUsageTab() {
           </div>
 
           {planTier !== 'family' && !pendingRequest && (
-            <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3">
-              <input
-                type="text"
-                value={userNotes}
-                onChange={(e) => setUserNotes(e.target.value)}
-                placeholder="Optional note for your administrator before clicking a Request button above..."
-                className="flex-1 h-9 rounded-lg bg-slate-900 border border-slate-800 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              />
-              <Button
-                type="button"
-                size="sm"
-                disabled={isSubmitting}
-                onClick={() => void handleRequestUpgrade(selectedUpgradePlan)}
-                className="h-9 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white shrink-0"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>
-                  Request {PLAN_ENTITLEMENTS[selectedUpgradePlan].shortLabel} Upgrade
-                </span>
-              </Button>
-            </div>
+            <DirectPaymentPanel
+              requestedPlan={selectedUpgradePlan}
+              householdName={activeHousehold?.name || 'Household'}
+              isSubmitting={isSubmitting}
+              onSubmit={async (submission: DirectPaymentSubmission) => {
+                setIsSubmitting(true);
+                setSubmitMessage(null);
+                setSubmitError(null);
+                try {
+                  const formattedNote = `[${submission.paymentMethod === 'manual_upi' ? 'UPI' : 'NEFT'} UTR: ${submission.paymentReference}]${submission.userNotes ? ` ${submission.userNotes}` : ''}`;
+
+                  if (!isDemoOrUnauth && activeHouseholdId) {
+                    const { data: rpcData, error: rpcErr } = await supabase.rpc(
+                      'submit_direct_payment_upgrade_request',
+                      {
+                        p_household_id: activeHouseholdId,
+                        p_requested_plan: submission.requestedPlan,
+                        p_payment_method: submission.paymentMethod,
+                        p_payment_reference: submission.paymentReference,
+                        p_amount_paise: submission.amountPaise,
+                        p_billing_interval: submission.billingInterval,
+                        p_user_notes: submission.userNotes || null,
+                      }
+                    );
+
+                    if (!rpcErr && rpcData?.success) {
+                      setPendingRequest({
+                        id: rpcData.request_id,
+                        userId: user?.id || '',
+                        householdId: activeHouseholdId,
+                        householdName: activeHousehold?.name || 'Household',
+                        requesterName: user?.user_metadata?.display_name || 'Investor',
+                        requesterEmail: user?.email || '',
+                        currentPlan: planTier,
+                        requestedPlan: submission.requestedPlan,
+                        status: 'pending',
+                        userNotes: formattedNote,
+                        createdAt: new Date().toISOString(),
+                      });
+                      setSubmitMessage(
+                        `Payment reference ${submission.paymentReference} submitted for ${PLAN_ENTITLEMENTS[submission.requestedPlan].name}. Your plan & invoice will activate once verified.`
+                      );
+                      return;
+                    }
+                  }
+
+                  if (
+                    householdRepo.submitPlanUpgradeRequest &&
+                    activeHouseholdId &&
+                    !isDemoOrUnauth
+                  ) {
+                    const res = await householdRepo.submitPlanUpgradeRequest(
+                      activeHouseholdId,
+                      submission.requestedPlan,
+                      formattedNote
+                    );
+                    if (!isOk(res)) {
+                      setSubmitError(res.error.message);
+                      return;
+                    }
+                    setPendingRequest(res.value);
+                  } else {
+                    setPendingRequest({
+                      id: `req-${Date.now()}`,
+                      userId: user?.id || 'demo-user',
+                      householdId: activeHouseholdId || 'demo-household',
+                      householdName: activeHousehold?.name || 'Household',
+                      requesterName: user?.user_metadata?.display_name || 'Investor',
+                      requesterEmail: user?.email || 'investor@wealthnest.local',
+                      currentPlan: planTier,
+                      requestedPlan: submission.requestedPlan,
+                      status: 'pending',
+                      userNotes: formattedNote,
+                      createdAt: new Date().toISOString(),
+                    });
+                  }
+
+                  setSubmitMessage(
+                    `Payment reference ${submission.paymentReference} submitted for ${PLAN_ENTITLEMENTS[submission.requestedPlan].name}!`
+                  );
+                } catch (err: any) {
+                  setSubmitError(err?.message || 'Failed to submit payment reference');
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }}
+            />
           )}
 
           {submitMessage && (

@@ -56,6 +56,23 @@ export function hasConfiguredRemoteBackend(): boolean {
 }
 
 /**
+ * NET-03: Locks down runtime LAN/custom HTTP endpoint switching in production builds
+ * unless explicitly enabled via VITE_ALLOW_ENDPOINT_SWITCH=true.
+ */
+export function isEndpointOverrideAllowed(options?: {
+  isDev?: boolean;
+  allowFlag?: string;
+}): boolean {
+  const isDev =
+    options?.isDev ?? (typeof import.meta !== 'undefined' ? Boolean(import.meta.env?.DEV) : false);
+  if (isDev) return true;
+  const allowFlag =
+    options?.allowFlag ??
+    (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ALLOW_ENDPOINT_SWITCH : undefined);
+  return allowFlag === 'true';
+}
+
+/**
  * Detects server-only Supabase secret keys (sb_secret_* or service_role JWTs)
  * so client configuration forms reject privileged keys before saving.
  */
