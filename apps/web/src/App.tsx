@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { InviteAcceptPage } from '@/pages/InviteAcceptPage';
 import { AppLinkListener } from '@/components/common/AppLinkListener';
 import { AndroidBackHandler } from '@/components/common/AndroidBackHandler';
+import { EnterpriseUpdateBanner } from '@/components/common/EnterpriseUpdateBanner';
 import { BiometricLockGate } from '@/components/security/BiometricLockGate';
 import { Skeleton } from '@/components/ui/Skeleton';
 
@@ -172,6 +173,7 @@ export function App() {
                         <BrowserRouter>
                           <AppLinkListener />
                           <AndroidBackHandler />
+                          <EnterpriseUpdateBanner />
                           <Suspense fallback={<RouteLoadingFallback />}>
                             <Routes>
                               {/* Dedicated Authentication & Invitation Routes */}

@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "minSupportedVersion": "1.0.0",
+  "apkDownloadUrl": "https://github.com/ketan14/wealthNest/releases/latest",
+  "releaseNotes": "WealthNest Enterprise release with atomic financial RPCs, FLAG_SECURE vault protection, and zero-fee UPI/NEFT billing."
+}
